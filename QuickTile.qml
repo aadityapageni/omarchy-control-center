@@ -5,70 +5,142 @@ import qs.Commons as Commons
 import qs.Commons
 import qs.Ui
 
-Controls.Button {
+Item {
   id: root
 
   property string title: ""
   property string status: ""
   property string symbol: ""
   property bool active: false
+  property bool showArrow: false
+  property bool toggleEnabled: true
+  property bool arrowEnabled: true
 
   implicitWidth: Style.space(120)
-  implicitHeight: Style.space(82)
-  padding: Style.space(9)
-  hoverEnabled: true
+  implicitHeight: Style.space(56)
 
-  background: BorderSurface {
-    color: root.down
-      ? Style.pressedFillFor(Commons.Color.foreground, Commons.Color.accent)
-      : root.active
-        ? Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)
-        : root.hovered
-          ? Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent)
-          : Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
+  signal clicked()
+  signal arrowClicked()
+
+  readonly property bool pressed: toggleButton.down || arrowButton.down
+  readonly property bool hovered: toggleButton.hovered || arrowButton.hovered
+  readonly property bool focused: toggleButton.activeFocus || arrowButton.activeFocus
+
+  BorderSurface {
+    anchors.fill: parent
+    color: root.active
+      ? (root.pressed ? Qt.darker(Commons.Color.accent, 1.12) : Commons.Color.accent)
+      : root.focused
+        ? Style.focusFillFor(Commons.Color.foreground, Commons.Color.accent)
+        : root.pressed
+          ? Style.pressedFillFor(Commons.Color.foreground, Commons.Color.accent)
+          : root.hovered
+            ? Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent)
+            : Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
     radius: Style.cornerRadius
-    borderSpec: root.activeFocus
+    borderSpec: root.focused
       ? Border.controlSpec("focus", Commons.Color.foreground, Commons.Color.accent)
       : Border.none()
+
+    Behavior on color {
+      ColorAnimation { duration: Style.duration(120) }
+    }
   }
 
-  contentItem: RowLayout {
-    spacing: Style.space(7)
+  RowLayout {
+    anchors.fill: parent
+    spacing: 0
 
-    Text {
-      Layout.alignment: Qt.AlignVCenter
-      textFormat: Text.PlainText
-      text: root.symbol
-      color: root.active ? Commons.Color.accent
-        : (root.enabled ? Commons.Color.foreground : Commons.Color.muted)
-      font.family: Style.font.family
-      font.pixelSize: Style.space(28)
+    Controls.Button {
+      id: toggleButton
+      Layout.fillWidth: true
+      Layout.fillHeight: true
+      Layout.minimumWidth: 0
+      padding: Style.space(9)
+      hoverEnabled: true
+      enabled: root.enabled && root.toggleEnabled
+      background: null
+
+      contentItem: RowLayout {
+        spacing: Style.space(7)
+
+        Text {
+          Layout.alignment: Qt.AlignVCenter
+          textFormat: Text.PlainText
+          text: root.symbol
+          color: root.active ? Commons.Color.background
+            : Commons.Color.foreground
+          opacity: toggleButton.enabled || root.active ? 1 : 0.58
+          font.family: Style.font.family
+          font.pixelSize: Style.space(28)
+        }
+
+        ColumnLayout {
+          Layout.fillWidth: true
+          spacing: Style.space(3)
+
+          Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: root.title
+            color: root.active ? Commons.Color.background : Commons.Color.foreground
+            opacity: toggleButton.enabled || root.active ? 1 : 0.68
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            font.bold: true
+            elide: Text.ElideRight
+          }
+
+          Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: root.status
+            color: root.active ? Commons.Color.background : Commons.Color.foreground
+            opacity: root.active ? 0.78 : 0.68
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+            elide: Text.ElideRight
+          }
+        }
+      }
+
+      onClicked: root.clicked()
     }
 
-    ColumnLayout {
-      Layout.fillWidth: true
-      spacing: Style.space(3)
+    Rectangle {
+      visible: root.showArrow
+      Layout.fillHeight: true
+      Layout.preferredWidth: Math.max(1, Style.space(1))
+      Layout.topMargin: Style.space(12)
+      Layout.bottomMargin: Style.space(12)
+      color: root.active ? Commons.Color.background : Commons.Color.muted
+      opacity: root.active ? 0.45 : 0.35
+    }
 
-      Text {
-        Layout.fillWidth: true
+    Controls.Button {
+      id: arrowButton
+      visible: root.showArrow
+      Layout.fillHeight: true
+      Layout.preferredWidth: Style.space(44)
+      Layout.minimumWidth: Style.space(44)
+      padding: 0
+      hoverEnabled: true
+      enabled: root.enabled && root.arrowEnabled
+      background: null
+
+      contentItem: Text {
         textFormat: Text.PlainText
-        text: root.title
-        color: root.enabled ? Commons.Color.foreground : Commons.Color.muted
+        text: Commons.I18n.rightToLeft ? "‹" : "›"
+        color: root.active ? Commons.Color.background
+          : Commons.Color.foreground
+        opacity: arrowButton.enabled || root.active ? 0.9 : 0.5
         font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.bold: true
-        elide: Text.ElideRight
+        font.pixelSize: Style.font.subtitle
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
       }
 
-      Text {
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        text: root.status
-        color: Commons.Color.muted
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-        elide: Text.ElideRight
-      }
+      onClicked: root.arrowClicked()
     }
   }
 }

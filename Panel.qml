@@ -65,6 +65,26 @@ Ui.Panel {
   }
   readonly property bool wifiAvailable: Networking.backend === NetworkBackendType.NetworkManager && !!wifiDevice
   readonly property var wifiNetworks: wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
+  readonly property string wifiQuickStatus: {
+    if (!wifiAvailable) return strings.t("state.unavailable")
+    if (!Networking.wifiEnabled) return strings.t("state.off")
+    for (var i = 0; i < wifiNetworks.length; i++) {
+      var network = wifiNetworks[i]
+      if (network && network.connected)
+        return String(network.name || strings.t("wifi.connected"))
+    }
+    return strings.t("state.on")
+  }
+  readonly property string bluetoothQuickStatus: {
+    if (!bluetoothAdapter) return strings.t("state.unavailable")
+    if (!bluetoothAdapter.enabled) return strings.t("state.off")
+    for (var i = 0; i < bluetoothDevices.length; i++) {
+      var device = bluetoothDevices[i]
+      if (device && device.connected)
+        return String(device.name || device.deviceName || device.address || strings.t("state.connected"))
+    }
+    return strings.t("state.on")
+  }
   readonly property bool audioAvailable: !!(audioSink && audioSink.audio)
   readonly property real audioVolume: audioAvailable ? audioSink.audio.volume : 0
   readonly property bool audioMuted: audioAvailable ? audioSink.audio.muted : true
@@ -566,7 +586,9 @@ Ui.Panel {
     onExited: function(exitCode) {
       root.bluetoothMessageKey = exitCode === 0 ? "" : "bluetooth.actionFailed"
     }
-    onErrorOccurred: root.bluetoothMessageKey = "bluetooth.actionFailed"
+    function onErrorOccurred(error) {
+      root.bluetoothMessageKey = "bluetooth.actionFailed"
+    }
   }
 
   Timer {
@@ -607,7 +629,7 @@ Ui.Panel {
       root.pairedPhones = result
       phoneAvailableProcess.running = true
     }
-    onErrorOccurred: {
+    function onErrorOccurred(error) {
       root.phoneToolAvailable = false
       root.phoneChecked = true
       root.phoneDevices = []
@@ -628,7 +650,7 @@ Ui.Panel {
       root.availablePhones = result
       root.mergePhoneLists()
     }
-    onErrorOccurred: {
+    function onErrorOccurred(error) {
       root.availablePhones = []
       root.mergePhoneLists()
     }
@@ -642,7 +664,7 @@ Ui.Panel {
         Qt.callLater(function() { root.refreshPhones() })
       root.pendingPhoneAction = ""
     }
-    onErrorOccurred: {
+    function onErrorOccurred(error) {
       root.phoneActionMessage = strings.t("phone.actionFailed")
       root.pendingPhoneAction = ""
     }
@@ -658,7 +680,9 @@ Ui.Panel {
       }
       root.refreshPhones()
     }
-    onErrorOccurred: root.phoneActionMessage = strings.t("phone.discoveryFailed")
+    function onErrorOccurred(error) {
+      root.phoneActionMessage = strings.t("phone.discoveryFailed")
+    }
   }
 
   Process {
@@ -666,7 +690,9 @@ Ui.Panel {
     onExited: function(exitCode) {
       if (exitCode !== 0) root.phoneActionMessage = strings.t("phone.pairingAppFailed")
     }
-    onErrorOccurred: root.phoneActionMessage = strings.t("phone.pairingAppFailed")
+    function onErrorOccurred(error) {
+      root.phoneActionMessage = strings.t("phone.pairingAppFailed")
+    }
   }
 
   Process {
@@ -684,7 +710,7 @@ Ui.Panel {
       root.phoneMirrorDevices = result
       root.phoneMirrorMessage = ""
     }
-    onErrorOccurred: {
+    function onErrorOccurred(error) {
       root.phoneMirrorDevicesChecked = true
       root.phoneMirrorDevices = []
       root.phoneMirrorMessage = strings.t("phone.mirrorUnavailable")
@@ -703,7 +729,9 @@ Ui.Panel {
           : strings.t("phone.mirrorFailedWithDetail").arg(detail)
       }
     }
-    onErrorOccurred: root.phoneMirrorMessage = strings.t("phone.mirrorFailed")
+    function onErrorOccurred(error) {
+      root.phoneMirrorMessage = strings.t("phone.mirrorFailed")
+    }
   }
 
   Process {
@@ -878,6 +906,8 @@ Ui.Panel {
           x: root.drawerEntered ? surface.width - width - edgeMargin : surface.width
           anchors.top: parent.top
           anchors.bottom: parent.bottom
+          anchors.topMargin: root.bar && root.bar.position === "top" ? root.bar.barSize : 0
+          anchors.bottomMargin: root.bar && root.bar.position === "bottom" ? root.bar.barSize : 0
           width: targetWidth
           radius: Style.cornerRadius
           color: Commons.Color.popups.background
@@ -933,7 +963,8 @@ Ui.Panel {
                   visible: root.page === "home"
                   textFormat: Text.PlainText
                   text: strings.t("panel.subtitle")
-                  color: Commons.Color.muted
+                  color: Commons.Color.foreground
+                  opacity: 0.68
                   font.family: Style.font.family
                   font.pixelSize: Style.font.bodySmall
                   elide: Text.ElideRight
@@ -959,7 +990,11 @@ Ui.Panel {
                 id: homeScroll
                 clip: true
                 ScrollBar.vertical.policy: ScrollBar.AsNeeded
-                contentItem.interactive: !root.sliderDragging
+                Binding {
+                  target: homeScroll.contentItem
+                  property: "interactive"
+                  value: !root.sliderDragging
+                }
 
                 GridLayout {
                   width: homeScroll.availableWidth
@@ -994,34 +1029,42 @@ Ui.Panel {
 
                       GridLayout {
                         Layout.fillWidth: true
-                        columns: 3
+                        columns: 1
                         rowSpacing: Style.space(7)
                         columnSpacing: Style.space(7)
 
                         QuickTile {
                           Layout.fillWidth: true
                           Layout.minimumWidth: 0
+                          showArrow: true
+                          toggleEnabled: root.wifiAvailable
+                          arrowEnabled: root.wifiAvailable
                           title: strings.t("control.wifi")
                           symbol: "⌁"
                           active: root.wifiAvailable && Networking.wifiEnabled
-                          status: !root.wifiAvailable
-                            ? strings.t("state.unavailable")
-                            : (Networking.wifiEnabled ? strings.t("state.on") : strings.t("state.off"))
-                          enabled: root.wifiAvailable
+                          status: root.wifiQuickStatus
                           onClicked: root.toggleWifi()
+                          onArrowClicked: {
+                            root.page = "wifi"
+                            root.startWifiScan()
+                          }
                         }
 
                         QuickTile {
                           Layout.fillWidth: true
                           Layout.minimumWidth: 0
+                          showArrow: true
+                          toggleEnabled: !!root.bluetoothAdapter && !bluetoothProcess.running
+                          arrowEnabled: !!root.bluetoothAdapter
                           title: strings.t("control.bluetooth")
                           symbol: "ᛒ"
                           active: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
-                          status: !root.bluetoothAdapter
-                            ? strings.t("state.unavailable")
-                            : (root.bluetoothAdapter.enabled ? strings.t("state.on") : strings.t("state.off"))
-                          enabled: !!root.bluetoothAdapter && !bluetoothProcess.running
+                          status: root.bluetoothQuickStatus
                           onClicked: root.toggleBluetooth()
+                          onArrowClicked: {
+                            root.page = "bluetooth"
+                            root.startBluetoothScan()
+                          }
                         }
 
                         QuickTile {
@@ -1034,32 +1077,6 @@ Ui.Panel {
                           onClicked: {
                             root.page = "vpn"
                             root.refreshVpn()
-                          }
-                        }
-
-                      }
-
-                      RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.space(7)
-
-                        Ui.Button {
-                          Layout.fillWidth: true
-                          text: strings.t("wifi.select")
-                          enabled: root.wifiAvailable
-                          onClicked: {
-                            root.page = "wifi"
-                            root.startWifiScan()
-                          }
-                        }
-
-                        Ui.Button {
-                          Layout.fillWidth: true
-                          text: strings.t("bluetooth.select")
-                          enabled: !!root.bluetoothAdapter
-                          onClicked: {
-                            root.page = "bluetooth"
-                            root.startBluetoothScan()
                           }
                         }
                       }
