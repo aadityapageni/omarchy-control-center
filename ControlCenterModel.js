@@ -258,6 +258,45 @@ function parseKdeConnectDevices(raw) {
   return rows
 }
 
+function parseKdeConnectDeviceNames(raw) {
+  if (typeof raw !== "string" || raw.length > 32768) return null
+  var result
+  try { result = JSON.parse(raw) } catch (error) { return null }
+  if (!result || result.type !== "a{ss}" || !Array.isArray(result.data)
+      || result.data.length !== 1 || !result.data[0] || Array.isArray(result.data[0])
+      || typeof result.data[0] !== "object") return null
+  var names = result.data[0]
+  var ids = Object.keys(names)
+  if (ids.length > 32) return null
+  var rows = []
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i]
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || typeof names[id] !== "string"
+        || names[id].trim() === "") return null
+    rows.push({ id: id, name: names[id].trim().slice(0, 100) })
+  }
+  return rows
+}
+
+function phoneAddresses(raw) {
+  if (typeof raw !== "string" || raw.length > 16384) return null
+  var result
+  try { result = JSON.parse(raw) } catch (error) { return null }
+  if (!result || result.type !== "as" || !Array.isArray(result.data) || result.data.length > 32)
+    return null
+  var addresses = []
+  for (var i = 0; i < result.data.length; i++) {
+    var address = result.data[i]
+    if (typeof address !== "string" || address.length > 128
+        || !/^[0-9a-fA-F:.]+(?:%[A-Za-z0-9_.-]+)?$/.test(address)
+        || !/[.:]/.test(address)) return null
+    address = address.replace(/^::ffff:/i, "")
+    if (addresses.indexOf(address) < 0) addresses.push(address)
+  }
+  addresses.sort(function(a, b) { return Number(a.indexOf(":") >= 0) - Number(b.indexOf(":") >= 0) })
+  return addresses
+}
+
 function mergePhoneDevices(paired, available) {
   var pairedRows = Array.isArray(paired) ? paired : []
   var availableRows = Array.isArray(available) ? available : []

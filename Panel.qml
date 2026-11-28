@@ -32,6 +32,7 @@ Ui.Panel {
   property string phoneActionMessage: ""
   property string phoneMirrorMessage: ""
   property string pendingPhoneAction: ""
+  property string phoneShareDeviceId: ""
   property var vpnProfiles: []
   property bool vpnKnown: false
   property string tailscaleState: ""
@@ -156,6 +157,7 @@ Ui.Panel {
     }
     return null
   }
+  readonly property var pairedPhoneDevices: phoneDevices.filter(function(device) { return device.paired })
   readonly property var displayPageTitle: {
     if (page === "phone") return strings.t("page.phone")
     if (page === "notifications") return strings.t("page.notifications")
@@ -332,9 +334,6 @@ Ui.Panel {
     if (!phoneChecked) return "state.checking"
     if (!phoneToolAvailable) return "phone.unavailable"
     if (availablePhone) return "phone.connected"
-    for (var i = 0; i < phoneDevices.length; i++) {
-      if (!phoneDevices[i].paired && phoneDevices[i].available) return "phone.pairingAvailable"
-    }
     return pairedPhones.length > 0 ? "phone.offline" : "phone.notPaired"
   }
 
@@ -357,11 +356,37 @@ Ui.Panel {
     else if (action === "ping") flag = "--ping"
     else if (action === "ring") flag = "--ring"
     else if (action === "lock") flag = "--lock"
+    else if (action === "clipboard") flag = "--send-clipboard"
     if (flag === "") return
     phoneActionMessage = ""
     pendingPhoneAction = action
     phoneActionProcess.command = ["kdeconnect-cli", "--device", deviceId, flag]
     phoneActionProcess.running = true
+  }
+
+  function sendPhoneFile(deviceId) {
+    if (phoneFilePicker.running || phoneActionProcess.running
+        || !/^[A-Za-z0-9_-]{1,128}$/.test(deviceId)) return
+    phoneShareDeviceId = deviceId
+    phoneActionMessage = ""
+    phoneFilePicker.command = ["omarchy", "file", "select", "--title", strings.t("phone.sendFile")]
+    phoneFilePicker.running = true
+    close()
+  }
+
+  function openPhoneMessages(deviceId) {
+    if (phoneMessagesProcess.running || !/^[A-Za-z0-9_-]{1,128}$/.test(deviceId)) return
+    phoneActionMessage = ""
+    phoneMessagesProcess.command = ["kdeconnect-sms", "--device", deviceId]
+    phoneMessagesProcess.running = true
+  }
+
+  function phoneNetworkLabel(details) {
+    if (!details || !details.networkType || details.networkType === "Unknown") return ""
+    var label = details.networkType
+    if (details.networkStrength >= 0 && details.networkStrength <= 4)
+      label += " · " + strings.t("phone.signal").arg(Commons.I18n.formatNumber(details.networkStrength))
+    return label
   }
 
   function discoverPhones() {
@@ -827,10 +852,12 @@ Ui.Panel {
 
   Process {
     id: phoneListProcess
-    command: ["kdeconnect-cli", "--list-devices", "--id-name-only"]
+    command: ["timeout", "4", "busctl", "--user", "--json=short", "call",
+      "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon",
+      "deviceNames", "bb", "false", "true"]
     stdout: StdioCollector { id: pairedPhoneOutput; waitForEnd: true }
     onExited: function(exitCode) {
-      var result = root.parseKdeConnectDevices(pairedPhoneOutput.text)
+      var result = Model.parseKdeConnectDeviceNames(pairedPhoneOutput.text)
       if (exitCode !== 0 || result === null) {
         root.phoneToolAvailable = false
         root.phoneChecked = true
@@ -851,13 +878,17 @@ Ui.Panel {
 
   Process {
     id: phoneAvailableProcess
-    command: ["kdeconnect-cli", "--list-available", "--id-name-only"]
+    command: ["timeout", "4", "busctl", "--user", "--json=short", "call",
+      "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon",
+      "deviceNames", "bb", "true", "true"]
     stdout: StdioCollector { id: availablePhoneOutput; waitForEnd: true }
     onExited: function(exitCode) {
-      var result = root.parseKdeConnectDevices(availablePhoneOutput.text)
+      var result = Model.parseKdeConnectDeviceNames(availablePhoneOutput.text)
       if (exitCode !== 0 || result === null) {
         root.availablePhones = []
-        root.mergePhoneLists()
+        root.phoneDevices = []
+        root.phoneToolAvailable = false
+        root.phoneChecked = true
         return
       }
       root.availablePhones = result
@@ -865,7 +896,9 @@ Ui.Panel {
     }
     function onErrorOccurred(error) {
       root.availablePhones = []
-      root.mergePhoneLists()
+      root.phoneDevices = []
+      root.phoneToolAvailable = false
+      root.phoneChecked = true
     }
   }
 
@@ -881,6 +914,35 @@ Ui.Panel {
       root.phoneActionMessage = strings.t("phone.actionFailed")
       root.pendingPhoneAction = ""
     }
+  }
+
+  Process {
+    id: phoneFilePicker
+    stdout: StdioCollector { id: phoneFileOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      if (exitCode === 1) return
+      var path = String(phoneFileOutput.text || "").replace(/\n$/, "")
+      var reachable = root.phoneDevices.some(function(phone) {
+        return phone.id === root.phoneShareDeviceId && phone.paired && phone.available
+      })
+      if (exitCode !== 0 || path.length === 0 || path.length > 4096 || path.charAt(0) !== "/"
+          || path.indexOf("\u0000") >= 0 || !reachable || phoneActionProcess.running) {
+        root.phoneActionMessage = strings.t("phone.shareFailed")
+        return
+      }
+      root.pendingPhoneAction = "share"
+      phoneActionProcess.command = ["kdeconnect-cli", "--device", root.phoneShareDeviceId, "--share", path]
+      phoneActionProcess.running = true
+    }
+    function onErrorOccurred(error) { root.phoneActionMessage = strings.t("phone.shareFailed") }
+  }
+
+  Process {
+    id: phoneMessagesProcess
+    onExited: function(exitCode) {
+      if (exitCode !== 0) root.phoneActionMessage = strings.t("phone.messagesFailed")
+    }
+    function onErrorOccurred(error) { root.phoneActionMessage = strings.t("phone.messagesFailed") }
   }
 
   Process {
@@ -1640,6 +1702,32 @@ Ui.Panel {
                           font.pixelSize: Style.font.bodySmall
                           elide: Text.ElideRight
                         }
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: root.phoneNetworkLabel(availablePhoneBatteryLoader.item)
+                          color: Commons.Color.foreground
+                          opacity: 0.85
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          elide: Text.ElideRight
+                          visible: !!root.availablePhone && text !== ""
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          visible: !!root.availablePhone
+                          textFormat: Text.PlainText
+                          text: strings.t("phone.address").arg(availablePhoneBatteryLoader.item
+                            && availablePhoneBatteryLoader.item.address !== ""
+                              ? availablePhoneBatteryLoader.item.address : strings.t("state.unavailable"))
+                          color: Commons.Color.foreground
+                          opacity: 0.85
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          elide: Text.ElideRight
+                        }
                       }
 
                       IconButton {
@@ -1685,6 +1773,31 @@ Ui.Panel {
                       }
                     }
 
+                    RowLayout {
+                      Layout.fillWidth: true
+                      visible: !!root.availablePhone
+                      spacing: Style.space(6)
+
+                      Ui.Button {
+                        Layout.fillWidth: true
+                        text: strings.t("phone.sendFile")
+                        enabled: !phoneFilePicker.running && !phoneActionProcess.running
+                        onClicked: root.sendPhoneFile(root.availablePhone.id)
+                      }
+                      Ui.Button {
+                        Layout.fillWidth: true
+                        text: strings.t("phone.sendClipboard")
+                        enabled: !phoneActionProcess.running
+                        onClicked: root.runPhoneAction(root.availablePhone.id, "clipboard")
+                      }
+                      Ui.Button {
+                        Layout.fillWidth: true
+                        text: strings.t("phone.messages")
+                        enabled: !phoneMessagesProcess.running
+                        onClicked: root.openPhoneMessages(root.availablePhone.id)
+                      }
+                    }
+
                     Text {
                       Layout.fillWidth: true
                       visible: text !== ""
@@ -1699,7 +1812,7 @@ Ui.Panel {
 
                     Loader {
                       id: availablePhoneBatteryLoader
-                      active: !!root.availablePhone
+                      active: root.opened && !!root.availablePhone
                       source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
                       visible: false
                     }
@@ -2198,7 +2311,7 @@ Ui.Panel {
                   }
 
                   Repeater {
-                    model: root.phoneDevices
+                    model: root.pairedPhoneDevices
                     Rectangle {
                       required property var modelData
                       Layout.fillWidth: true
@@ -2230,14 +2343,35 @@ Ui.Panel {
 
                           Text {
                             textFormat: Text.PlainText
-                            text: strings.t(!modelData.paired
-                              ? "phone.pairingAvailable"
-                              : (modelData.available ? "phone.connected" : "phone.offline"))
+                            text: strings.t(modelData.available ? "phone.connected" : "phone.offline")
                             color: Commons.Color.foreground
                             opacity: 0.85
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                           }
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: root.phoneNetworkLabel(phoneBatteryLoader.item)
+                          color: Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          visible: modelData.available && text !== ""
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          visible: modelData.available
+                          textFormat: Text.PlainText
+                          text: strings.t("phone.address").arg(phoneBatteryLoader.item
+                            && phoneBatteryLoader.item.address !== ""
+                              ? phoneBatteryLoader.item.address : strings.t("state.unavailable"))
+                          color: Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          elide: Text.ElideRight
                         }
 
                         RowLayout {
@@ -2257,7 +2391,7 @@ Ui.Panel {
 
                           Loader {
                             id: phoneBatteryLoader
-                            active: modelData.available
+                            active: root.opened && root.page === "phone" && modelData.available
                             source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
                             visible: false
                           }
@@ -2283,14 +2417,6 @@ Ui.Panel {
 
                           Ui.Button {
                             Layout.fillWidth: true
-                            visible: !modelData.paired
-                            text: strings.t("phone.pair")
-                            enabled: modelData.available && !phoneActionProcess.running
-                            onClicked: root.runPhoneAction(modelData.id, "pair")
-                          }
-
-                          Ui.Button {
-                            Layout.fillWidth: true
                             visible: modelData.paired
                             text: strings.t("phone.ping")
                             enabled: modelData.available && !phoneActionProcess.running
@@ -2313,6 +2439,29 @@ Ui.Panel {
                             onClicked: root.runPhoneAction(modelData.id, "lock")
                           }
                         }
+
+                        RowLayout {
+                          Layout.fillWidth: true
+                          visible: modelData.available
+                          Ui.Button {
+                            Layout.fillWidth: true
+                            text: strings.t("phone.sendFile")
+                            enabled: !phoneFilePicker.running && !phoneActionProcess.running
+                            onClicked: root.sendPhoneFile(modelData.id)
+                          }
+                          Ui.Button {
+                            Layout.fillWidth: true
+                            text: strings.t("phone.sendClipboard")
+                            enabled: !phoneActionProcess.running
+                            onClicked: root.runPhoneAction(modelData.id, "clipboard")
+                          }
+                          Ui.Button {
+                            Layout.fillWidth: true
+                            text: strings.t("phone.messages")
+                            enabled: !phoneMessagesProcess.running
+                            onClicked: root.openPhoneMessages(modelData.id)
+                          }
+                        }
                       }
                     }
                   }
@@ -2329,7 +2478,7 @@ Ui.Panel {
 
                   Text {
                     Layout.fillWidth: true
-                    visible: root.phoneChecked && (!root.phoneToolAvailable || root.phoneDevices.length === 0)
+                    visible: root.phoneChecked && (!root.phoneToolAvailable || root.pairedPhoneDevices.length === 0)
                     textFormat: Text.PlainText
                     text: strings.t(root.phoneToolAvailable ? "phone.notPaired" : "phone.unavailable")
                     color: root.phoneToolAvailable ? Commons.Color.foreground : Commons.Color.urgent

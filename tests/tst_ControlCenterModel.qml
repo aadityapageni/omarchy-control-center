@@ -187,6 +187,23 @@ TestCase {
     compare(Model.parseKdeConnectDevices("device-id: Pixel"), [{ id: "device-id", name: "Pixel" }])
   }
 
+  function test_phone_addresses_are_device_specific_and_validated() {
+    compare(Model.phoneAddresses('{"type":"as","data":["fe80::1%wlan0","::ffff:192.168.1.9"]}'),
+      ["192.168.1.9", "fe80::1%wlan0"])
+    compare(Model.phoneAddresses('{"type":"as","data":[]}'), [])
+    compare(Model.phoneAddresses('{"type":"s","data":"invalid"}'), null)
+    compare(Model.phoneAddresses('{"type":"as","data":["not an address"]}'), null)
+    compare(Model.phoneAddresses("invalid"), null)
+  }
+
+  function test_paired_phone_names_from_dbus() {
+    compare(Model.parseKdeConnectDeviceNames('{"type":"a{ss}","data":[{"phone_1":"Phone"}]}'),
+      [{ id: "phone_1", name: "Phone" }])
+    compare(Model.parseKdeConnectDeviceNames('{"type":"a{ss}","data":[{}]}'), [])
+    compare(Model.parseKdeConnectDeviceNames('{"type":"a{ss}","data":[{"bad/id":"Phone"}]}'), null)
+    compare(Model.parseKdeConnectDeviceNames('{"type":"as","data":[]}'), null)
+  }
+
   function test_phone_merge_preserves_reachability_and_pairing() {
     compare(Model.mergePhoneDevices(
       [{ id: "paired", name: "Paired phone" }],

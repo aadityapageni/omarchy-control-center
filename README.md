@@ -59,8 +59,10 @@ remains in the bar layout, remove only that entry from `shell.json`.
   plugins. The adjacent Tailscale tile connects or disconnects Tailscale without
   changing its settings; login or operator authorization may be required.
 - KDE Connect devices are discovered when the phone page opens; pair a new
-  device in KDE Connect, and use Ping, Ring, and Lock when connected. The phone
-  card shows its battery level when KDE Connect's battery plugin provides one.
+  device in KDE Connect, and use Ping, Ring, Lock, Send file, Clipboard, and
+  Messages when connected. The phone card shows its battery, cellular signal,
+  and reachable IP address when KDE Connect provides them. Unpaired devices
+  are not listed in the drawer.
   Android screen mirroring uses `scrcpy` over Wi‑Fi: the phone is located through KDE Connect's
   connections and reached with `adb connect` (Wireless debugging paired once from the phone page with a code, or `adb tcpip 5555` via the
   "Set up Wi‑Fi" button after one USB connection). Already authorized USB devices work too.
