@@ -47,6 +47,19 @@ TestCase {
     tryCompare(sortedWifiList[0], "name", "strong")
   }
 
+  function test_cleared_notifications_leave_new_history_visible() {
+    var history = Model.notificationHistory(JSON.stringify([
+      { key: "first", closed_ts: 3, summary: "New" },
+      { key: "first", closed_ts: 1, summary: "Old" },
+      { key: "second", closed_ts: 2, summary: "Second" }
+    ]))
+    var cleared = Model.clearedNotifications('[{"key":"first","closed_ts":1},{"key":"second","closed_ts":2}]')
+    compare(Model.visibleNotifications(history, cleared).map(function(row) { return row.summary }), ["New"])
+    compare(Model.clearedNotifications("invalid"), null)
+    compare(Model.clearedNotifications('[{"key":"first","closed_ts":"bad"}]'), null)
+    compare(Model.notificationHistory("invalid"), null)
+  }
+
   function test_tailscale_state_and_commands() {
     compare(Model.tailscaleState('{"BackendState":"Running"}'), "Running")
     compare(Model.tailscaleState('{"BackendState":"Stopped"}'), "Stopped")

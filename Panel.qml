@@ -56,8 +56,8 @@ Ui.Panel {
   property bool pairingBusy: false
   property string bluetoothBusyAddress: ""
   property string pendingBluetoothAction: ""
-  property bool notificationHistoryAvailable: true
-  property var notificationRows: []
+  readonly property bool notificationHistoryAvailable: notificationHistory.historyAvailable
+  readonly property var notificationRows: notificationHistory.rows
   property var activeAudioStreams: []
   property bool audioStreamsUnavailable: false
   property string audioStreamActionError: ""
@@ -309,48 +309,6 @@ Ui.Panel {
       String(node.name)
     ]
     audioDeviceProcess.running = true
-  }
-
-  function loadNotificationHistory(raw) {
-    var text = String(raw || "")
-    if (text.length > 900000) {
-      notificationRows = []
-      notificationHistoryAvailable = false
-      errorKey = "error.notificationHistory"
-      return
-    }
-    if (text.trim() === "") {
-      notificationRows = []
-      notificationHistoryAvailable = true
-      if (errorKey === "error.notificationHistory") errorKey = ""
-      return
-    }
-    try {
-      var history = JSON.parse(text)
-      if (!Array.isArray(history)) throw new Error("History must be an array")
-      var rows = []
-      for (var i = 0; i < history.length && rows.length < 100; i++) {
-        var entry = history[i]
-        if (!entry || typeof entry !== "object" || Array.isArray(entry)
-            || typeof entry.key !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(entry.key)
-            || typeof entry.closed_ts !== "number" || !isFinite(entry.closed_ts)) continue
-        rows.push({
-          app: String(entry.app || "").slice(0, 100),
-          summary: String(entry.summary || "").slice(0, 180),
-          body: String(entry.body || "").slice(0, 320),
-          appIcon: String(entry.appIcon || "").slice(0, 200),
-          glyph: String(entry.glyph || "").slice(0, 4),
-          closed_ts: entry.closed_ts
-        })
-      }
-      notificationRows = rows
-      notificationHistoryAvailable = true
-      if (errorKey === "error.notificationHistory") errorKey = ""
-    } catch (error) {
-      notificationRows = []
-      notificationHistoryAvailable = false
-      errorKey = "error.notificationHistory"
-    }
   }
 
   function parseKdeConnectDevices(raw) {
@@ -694,13 +652,12 @@ Ui.Panel {
     directory: Qt.resolvedUrl("i18n")
   }
 
-  FileView {
-    path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state"))
-      + "/omarchy/notifications/history.json"
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.loadNotificationHistory(text())
-    onLoadFailed: root.loadNotificationHistory("")
+  NotificationHistory {
+    id: notificationHistory
+    property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state"))
+      + "/omarchy/notifications"
+    historyPath: stateDir + "/history.json"
+    clearedPath: stateDir + "/control-center-cleared.json"
   }
 
   Process {
@@ -1716,6 +1673,28 @@ Ui.Panel {
                   Button {
                     padding: Style.space(4)
                     hoverEnabled: true
+                    enabled: notificationHistory.clearStateReady && notificationHistory.historyAvailable
+                      && !notificationHistory.clearBusy && root.notificationRows.length > 0
+                    Accessible.name: strings.t("notifications.clearDrawer")
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 800
+                    ToolTip.text: strings.t("notifications.clearDrawer")
+                    background: null
+                    contentItem: Text {
+                      textFormat: Text.PlainText
+                      text: strings.t("notifications.clearAll")
+                      color: Commons.Color.accent
+                      opacity: parent.enabled ? 1 : 0.5
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      font.bold: true
+                    }
+                    onClicked: notificationHistory.clearAll()
+                  }
+
+                  Button {
+                    padding: Style.space(4)
+                    hoverEnabled: true
                     background: null
                     contentItem: Text {
                       textFormat: Text.PlainText
@@ -1727,6 +1706,17 @@ Ui.Panel {
                     }
                     onClicked: root.page = "notifications"
                   }
+                }
+
+                Text {
+                  Layout.fillWidth: true
+                  visible: notificationHistory.clearError
+                  textFormat: Text.PlainText
+                  text: strings.t("notifications.clearFailed")
+                  color: Commons.Color.urgent
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.Wrap
                 }
 
                 ListView {
@@ -2248,14 +2238,38 @@ Ui.Panel {
                   width: notificationsScroll.availableWidth
                   spacing: Style.space(10)
 
+                  RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                      Layout.fillWidth: true
+                      textFormat: Text.PlainText
+                      text: strings.t("notifications.subtitle")
+                      color: Commons.Color.foreground
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      wrapMode: Text.WordWrap
+                    }
+                    Ui.Button {
+                      text: strings.t("notifications.clearAll")
+                      Accessible.name: strings.t("notifications.clearDrawer")
+                      ToolTip.visible: hovered
+                      ToolTip.delay: 800
+                      ToolTip.text: strings.t("notifications.clearDrawer")
+                      enabled: notificationHistory.clearStateReady && notificationHistory.historyAvailable
+                        && !notificationHistory.clearBusy && root.notificationRows.length > 0
+                      onClicked: notificationHistory.clearAll()
+                    }
+                  }
+
                   Text {
                     Layout.fillWidth: true
+                    visible: notificationHistory.clearError
                     textFormat: Text.PlainText
-                    text: strings.t("notifications.subtitle")
-                    color: Commons.Color.foreground
+                    text: strings.t("notifications.clearFailed")
+                    color: Commons.Color.urgent
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                   }
 
                   Repeater {

@@ -36,6 +36,53 @@ function sortedWifiNetworks(networks) {
   return rows.map(function(row) { return row.network })
 }
 
+function notificationHistory(raw) {
+  var text = String(raw || "")
+  if (text.length > 900000) return null
+  if (text.trim() === "") return []
+  var history
+  try { history = JSON.parse(text) } catch (error) { return null }
+  if (!Array.isArray(history)) return null
+  var rows = []
+  for (var i = 0; i < history.length && rows.length < 100; i++) {
+    var entry = history[i]
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)
+        || typeof entry.key !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(entry.key)
+        || typeof entry.closed_ts !== "number" || !isFinite(entry.closed_ts)) continue
+    rows.push({
+      key: entry.key,
+      app: String(entry.app || "").slice(0, 100),
+      summary: String(entry.summary || "").slice(0, 180),
+      body: String(entry.body || "").slice(0, 320),
+      appIcon: String(entry.appIcon || "").slice(0, 200),
+      glyph: String(entry.glyph || "").slice(0, 4),
+      closed_ts: entry.closed_ts
+    })
+  }
+  return rows
+}
+
+function clearedNotifications(raw) {
+  if (typeof raw !== "string" || raw.length > 30000) return null
+  var entries
+  try { entries = JSON.parse(raw) } catch (error) { return null }
+  if (!Array.isArray(entries) || entries.length > 100) return null
+  for (var i = 0; i < entries.length; i++) {
+    var entry = entries[i]
+    if (!entry || typeof entry.key !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(entry.key)
+        || typeof entry.closed_ts !== "number" || !isFinite(entry.closed_ts)) return null
+  }
+  return entries
+}
+
+function visibleNotifications(rows, cleared) {
+  return rows.filter(function(row) {
+    return !cleared.some(function(entry) {
+      return entry.key === row.key && entry.closed_ts === row.closed_ts
+    })
+  })
+}
+
 function tailscaleState(raw) {
   var status
   try {

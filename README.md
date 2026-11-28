@@ -72,6 +72,8 @@ remains in the bar layout, remove only that entry from `shell.json`.
   readings are shown as a dash.
 - Recent notifications are read from Omarchy's local notification history and
   rendered as plain text; “View all” opens the full history in the drawer.
+  “Clear all” hides existing history from this drawer across restarts; Omarchy's
+  own notification history and active notifications are not deleted.
 - Failed commands, invalid notification history, and unavailable services are
   reported in the panel.
 
