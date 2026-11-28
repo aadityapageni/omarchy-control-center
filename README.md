@@ -67,6 +67,7 @@ remains in the bar layout, remove only that entry from `shell.json`.
   Android screen mirroring uses `scrcpy` over Wi‑Fi: the phone is located through KDE Connect's
   connections and reached with `adb connect` (Wireless debugging paired once from the phone page with a code, or `adb tcpip 5555` via the
   "Set up Wi‑Fi" button after one USB connection). Already authorized USB devices work too.
+  The Mirror button is highlighted while a mirroring session started here is running.
 - Laptop battery status is shown at the bottom through UPower. While
   discharging, the panel displays UPower's remaining-time estimate when
   available; it does not invent an estimate when the service has none. When

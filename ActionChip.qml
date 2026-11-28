@@ -22,12 +22,12 @@ Controls.Button {
       ? (root.down ? Qt.darker(Commons.Color.accent, 1.12) : Commons.Color.accent)
       : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b,
                 root.down ? 0.2 : root.hovered || root.activeFocus ? 0.14 : 0.08)
-    opacity: root.enabled ? 1 : 0.45
+    opacity: root.enabled || root.primary ? 1 : 0.45
   }
 
   contentItem: ColumnLayout {
     spacing: Style.space(3)
-    opacity: root.enabled ? 1 : 0.5
+    opacity: root.enabled || root.primary ? 1 : 0.5
 
     Item { Layout.fillHeight: true }
 

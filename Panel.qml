@@ -1751,7 +1751,8 @@ Ui.Panel {
                       spacing: Style.space(8)
 
                       ActionChip {
-                        primary: true
+                        objectName: "phoneMirrorAction"
+                        primary: phoneMirrorProcess.running
                         glyph: "\uf108"
                         text: strings.t("phone.mirror")
                         enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
