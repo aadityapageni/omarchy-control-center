@@ -1,0 +1,21 @@
+{
+  "widget.tooltip": "Open Control Center",
+  "panel.title": "Control Center",
+  "panel.subtitle": "Quick settings",
+  "control.wifi": "Wi-Fi",
+  "control.bluetooth": "Bluetooth",
+  "control.nightlight": "Night Light",
+  "control.notifications": "Do Not Disturb",
+  "control.audio": "Audio",
+  "state.on": "On",
+  "state.off": "Off",
+  "state.checking": "Checking…",
+  "state.unavailable": "Unavailable",
+  "audio.mute": "Mute",
+  "audio.unmute": "Unmute",
+  "error.bluetooth": "Could not change Bluetooth state.",
+  "error.nightlight": "Could not change Night Light.",
+  "error.nightlightStatus": "Could not read Night Light state.",
+  "error.notifications": "Could not change notification silencing.",
+  "error.notificationStatus": "Could not read notification state."
+}
