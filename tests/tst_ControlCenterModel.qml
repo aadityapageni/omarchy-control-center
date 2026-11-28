@@ -11,6 +11,12 @@ TestCase {
     QtObject { property string dbusName: "org.mpris.MediaPlayer2.vlc.instance123" }
   ]
 
+  property list<QtObject> wifiList: [
+    QtObject { property string name: "weak"; property real signalStrength: 0.2 },
+    QtObject { property string name: "strong"; property real signalStrength: 0.8 }
+  ]
+  property var sortedWifiList: Model.sortedWifiNetworks(wifiList)
+
   function test_wifi_signal_percent() {
     compare(Model.wifiSignalPercent(0), 0)
     compare(Model.wifiSignalPercent(0.876), 88)
@@ -20,6 +26,25 @@ TestCase {
     compare(Model.wifiSignalPercent(null), null)
     compare(Model.wifiSignalPercent(NaN), null)
     compare(Model.wifiSignalPercent(Infinity), null)
+  }
+
+  function test_wifi_networks_sorted_by_strength() {
+    var weak = { name: "weak", signalStrength: 0.2, connected: true }
+    var strong = { name: "strong", signalStrength: 0.9 }
+    var close = { name: "close", signalStrength: 0.896 }
+    var equal = { name: "equal", signalStrength: 0.2 }
+    var unknown = { name: "unknown" }
+    var invalid = { name: "invalid", signalStrength: NaN }
+    var networks = [weak, unknown, strong, equal, close, invalid]
+    compare(Model.sortedWifiNetworks(networks), [strong, close, weak, equal, unknown, invalid])
+    compare(networks, [weak, unknown, strong, equal, close, invalid])
+    compare(Model.sortedWifiNetworks([]), [])
+
+    compare(sortedWifiList[0].name, "strong")
+    wifiList[0].signalStrength = 0.95
+    tryCompare(sortedWifiList[0], "name", "weak")
+    wifiList[0].signalStrength = 0.2
+    tryCompare(sortedWifiList[0], "name", "strong")
   }
 
   function test_tailscale_state_and_commands() {

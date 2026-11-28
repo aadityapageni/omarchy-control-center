@@ -2349,7 +2349,8 @@ Ui.Panel {
                   }
 
                   Repeater {
-                    model: root.wifiAvailable && Networking.wifiEnabled ? root.wifiNetworks : []
+                    model: root.wifiAvailable && Networking.wifiEnabled
+                      ? Model.sortedWifiNetworks(root.wifiNetworks) : []
                     delegate: Rectangle {
                       required property var modelData
                       Layout.fillWidth: true

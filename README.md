@@ -39,8 +39,8 @@ remains in the bar layout, remove only that entry from `shell.json`.
 
 - Wi-Fi and Bluetooth show their live radio state.
 - Wi-Fi networks and Bluetooth devices can be selected from popups inside the
-  drawer without leaving the main controls. Available Wi-Fi networks show their
-  signal strength as a percentage when reported.
+  drawer without leaving the main controls. Available Wi-Fi networks are sorted
+  by signal strength, strongest first, and show a percentage when reported.
   Secured personal Wi-Fi networks prompt for a passphrase; enterprise networks
   remain managed by Omarchy's Network panel.
 - Each detected display gets its own brightness slider. Unsupported displays

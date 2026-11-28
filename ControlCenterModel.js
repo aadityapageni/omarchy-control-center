@@ -20,6 +20,22 @@ function wifiSignalPercent(strength) {
   return Math.round(Math.max(0, Math.min(1, strength)) * 100)
 }
 
+function sortedWifiNetworks(networks) {
+  var rows = []
+  for (var i = 0; networks && i < networks.length; i++) {
+    var network = networks[i]
+    var strength = network.signalStrength
+    rows.push({
+      network: network,
+      strength: typeof strength === "number" && isFinite(strength)
+        ? Math.max(0, Math.min(1, strength)) : -1,
+      index: i
+    })
+  }
+  rows.sort(function(a, b) { return b.strength - a.strength || a.index - b.index })
+  return rows.map(function(row) { return row.network })
+}
+
 function tailscaleState(raw) {
   var status
   try {
