@@ -52,14 +52,14 @@ BarWidget {
     }
   }
 
-  ShellIpc {
+  Commons.ShellIpc {
     target: "io.github.aadityapageni.control-center"
 
-    function open(): void { root.open() }
-    function close(): void { root.close() }
-    function show(): void { root.open() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
+    function open() { root.open() }
+    function close() { root.close() }
+    function show() { root.open() }
+    function hide() { root.close() }
+    function toggle() { root.toggle() }
   }
 
   Commons.Translations {
