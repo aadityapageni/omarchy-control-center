@@ -64,16 +64,25 @@ Controls.Button {
     }
   }
 
-  contentItem: Text {
-    textFormat: Text.PlainText
-    text: root.percent > 85 ? "\uf240"
-      : root.percent > 60 ? "\uf241"
-      : root.percent > 35 ? "\uf242"
-      : root.percent > 10 ? "\uf243" : "\uf244"
-    color: root.indicatorColor
-    font.family: "CaskaydiaMono Nerd Font"
-    font.pixelSize: Style.space(16)
-    horizontalAlignment: Text.AlignHCenter
-    verticalAlignment: Text.AlignVCenter
+  contentItem: Item {
+    FontMetrics {
+      id: iconMetrics
+      font: icon.font
+    }
+
+    Text {
+      id: icon
+      readonly property rect inkBounds: iconMetrics.tightBoundingRect(text)
+      x: (parent.width - inkBounds.width) / 2 - inkBounds.x
+      y: (parent.height - inkBounds.height) / 2 - baselineOffset - inkBounds.y
+      textFormat: Text.PlainText
+      text: root.percent > 85 ? "\uf240"
+        : root.percent > 60 ? "\uf241"
+        : root.percent > 35 ? "\uf242"
+        : root.percent > 10 ? "\uf243" : "\uf244"
+      color: root.indicatorColor
+      font.family: "CaskaydiaMono Nerd Font"
+      font.pixelSize: Style.space(16)
+    }
   }
 }
