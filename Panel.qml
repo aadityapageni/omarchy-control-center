@@ -899,15 +899,16 @@ Ui.Panel {
 
         Rectangle {
           id: drawer
-          property real edgeMargin: Style.space(16)
+          // Matches Hyprland's gaps_out so the drawer lines up with tiled windows.
+          property real edgeMargin: Style.gapsOut * 2
           readonly property real targetWidth: Math.min(
             Style.space(440), Math.max(1, surface.width - edgeMargin * 2))
 
           x: root.drawerEntered ? surface.width - width - edgeMargin : surface.width
           anchors.top: parent.top
           anchors.bottom: parent.bottom
-          anchors.topMargin: root.bar && root.bar.position === "top" ? root.bar.barSize : 0
-          anchors.bottomMargin: root.bar && root.bar.position === "bottom" ? root.bar.barSize : 0
+          anchors.topMargin: (root.bar && root.bar.position === "top" ? root.bar.barSize : 0) + edgeMargin
+          anchors.bottomMargin: (root.bar && root.bar.position === "bottom" ? root.bar.barSize : 0) + edgeMargin
           width: targetWidth
           radius: Style.cornerRadius
           color: Commons.Color.popups.background
