@@ -53,8 +53,9 @@ remains in the bar layout, remove only that entry from `shell.json`.
   supply separate artwork or playback controls; muted or silent videos without
   an active audio stream cannot be discovered this way.
 - VPN and WireGuard profiles discovered by NetworkManager can be connected or
-  disconnected. Their available types depend on installed NetworkManager
-  plugins.
+  disconnected from a popup; available types depend on installed NetworkManager
+  plugins. The adjacent Tailscale tile connects or disconnects Tailscale without
+  changing its settings; login or operator authorization may be required.
 - KDE Connect devices are discovered when the phone page opens; pair a new
   device in KDE Connect, and use Ping, Ring, and Lock when connected. The phone
   card shows its battery level when KDE Connect's battery plugin provides one.

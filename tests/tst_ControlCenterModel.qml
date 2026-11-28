@@ -22,6 +22,17 @@ TestCase {
     compare(Model.wifiSignalPercent(Infinity), null)
   }
 
+  function test_tailscale_state_and_commands() {
+    compare(Model.tailscaleState('{"BackendState":"Running"}'), "Running")
+    compare(Model.tailscaleState('{"BackendState":"Stopped"}'), "Stopped")
+    compare(Model.tailscaleState("{}"), null)
+    compare(Model.tailscaleState("invalid"), null)
+    compare(Model.tailscaleCommand("Running"), ["timeout", "15", "tailscale", "down"])
+    compare(Model.tailscaleCommand("Stopped"), ["timeout", "15", "tailscale", "up", "--timeout=12s"])
+    compare(Model.tailscaleCommand("NeedsLogin"), ["timeout", "15", "tailscale", "up", "--timeout=12s"])
+    compare(Model.tailscaleCommand("Starting"), null)
+  }
+
   function test_active_audio_streams() {
     var json = JSON.stringify([
       { corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },

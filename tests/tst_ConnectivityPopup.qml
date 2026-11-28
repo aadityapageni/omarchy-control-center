@@ -33,6 +33,14 @@ TestCase {
           onClicked: testCase.selections++
         }
       }
+      Item {
+        objectName: "vpnPage"
+        Button {
+          objectName: "selectVpn"
+          text: "Connect"
+          onClicked: testCase.selections++
+        }
+      }
     }
   }
 
@@ -52,6 +60,11 @@ TestCase {
     tryVerify(function() { return bluetooth.visible && !wifi.visible })
     mouseClick(findChild(bluetooth, "selectBluetooth"))
     compare(testCase.selections, 2)
+    var vpn = findChild(popup, "vpnPage")
+    popup.currentIndex = 2
+    tryVerify(function() { return vpn.visible && !bluetooth.visible })
+    mouseClick(findChild(vpn, "selectVpn"))
+    compare(testCase.selections, 3)
     keyClick(Qt.Key_Escape)
     tryCompare(popup, "opened", false)
     popup.open()

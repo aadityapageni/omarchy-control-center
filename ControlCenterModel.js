@@ -20,6 +20,25 @@ function wifiSignalPercent(strength) {
   return Math.round(Math.max(0, Math.min(1, strength)) * 100)
 }
 
+function tailscaleState(raw) {
+  var status
+  try {
+    status = JSON.parse(raw)
+  } catch (error) {
+    return null
+  }
+  if (!status || typeof status.BackendState !== "string" || status.BackendState === "")
+    return null
+  return status.BackendState
+}
+
+function tailscaleCommand(state) {
+  if (state === "Running") return ["timeout", "15", "tailscale", "down"]
+  if (state === "Stopped" || state === "NeedsLogin")
+    return ["timeout", "15", "tailscale", "up", "--timeout=12s"]
+  return null
+}
+
 function activeAudioStreams(raw) {
   var streams
   try {

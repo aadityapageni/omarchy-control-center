@@ -34,6 +34,9 @@ Ui.Panel {
   property string pendingPhoneAction: ""
   property var vpnProfiles: []
   property bool vpnKnown: false
+  property string tailscaleState: ""
+  property string tailscaleMessage: ""
+  property string tailscaleStatusError: ""
   property var pairedPhones: []
   property var availablePhones: []
   property var phoneDevices: []
@@ -147,7 +150,6 @@ Ui.Panel {
     return null
   }
   readonly property var displayPageTitle: {
-    if (page === "vpn") return strings.t("page.vpn")
     if (page === "phone") return strings.t("page.phone")
     if (page === "notifications") return strings.t("page.notifications")
     return strings.t("panel.title")
@@ -597,6 +599,29 @@ Ui.Panel {
     return strings.t(vpnConnected ? "state.connected" : "state.disconnected")
   }
 
+  function refreshTailscale() {
+    if (!tailscaleStatusProcess.running && !tailscaleActionProcess.running)
+      tailscaleStatusProcess.running = true
+  }
+
+  function toggleTailscale() {
+    var command = Model.tailscaleCommand(tailscaleState)
+    if (tailscaleActionProcess.running || command === null) return
+    tailscaleMessage = ""
+    tailscaleActionProcess.command = command
+    tailscaleActionProcess.running = true
+  }
+
+  function tailscaleStatusText() {
+    if (tailscaleActionProcess.running) return strings.t("state.checking")
+    if (tailscaleStatusError !== "") return strings.t("state.unavailable")
+    if (tailscaleState === "") return strings.t("state.checking")
+    if (tailscaleState === "Running") return strings.t("state.connected")
+    if (tailscaleState === "Stopped") return strings.t("state.disconnected")
+    if (tailscaleState === "NeedsLogin") return strings.t("tailscale.needsLogin")
+    return strings.t("state.checking")
+  }
+
   onOpenedChanged: {
     if (opened) {
       page = "home"
@@ -638,7 +663,7 @@ Ui.Panel {
     if (page !== "bluetooth") stopBluetoothScan()
     if (page === "wifi") wifiMessageKey = ""
     if (page === "bluetooth") bluetoothMessageKey = ""
-    if (page === "wifi" || page === "bluetooth") connectivityPopup.open()
+    if (page === "wifi" || page === "bluetooth" || page === "vpn") connectivityPopup.open()
     else connectivityPopup.close()
     if (page === "phone" && opened) {
       Qt.callLater(function() {
@@ -1006,6 +1031,48 @@ Ui.Panel {
     }
   }
 
+  Timer {
+    interval: 5000
+    repeat: true
+    triggeredOnStart: true
+    running: root.opened
+    onTriggered: root.refreshTailscale()
+  }
+
+  Process {
+    id: tailscaleStatusProcess
+    command: ["timeout", "5", "tailscale", "status", "--json", "--peers=false"]
+    stdout: StdioCollector { id: tailscaleStatusOutput; waitForEnd: true }
+    stderr: StdioCollector { id: tailscaleStatusOutputError; waitForEnd: true }
+    onExited: function(exitCode) {
+      var state = exitCode === 0 ? Model.tailscaleState(tailscaleStatusOutput.text) : null
+      root.tailscaleState = state === null ? "" : state
+      if (state === null)
+        root.tailscaleStatusError = String(tailscaleStatusOutputError.text || "").trim().slice(0, 220)
+          || strings.t("tailscale.statusFailed")
+      else root.tailscaleStatusError = ""
+    }
+    function onErrorOccurred(error) {
+      root.tailscaleState = ""
+      root.tailscaleStatusError = strings.t("tailscale.statusFailed")
+    }
+  }
+
+  Process {
+    id: tailscaleActionProcess
+    stdout: StdioCollector { id: tailscaleActionOutput; waitForEnd: true }
+    stderr: StdioCollector { id: tailscaleActionError; waitForEnd: true }
+    onExited: function(exitCode) {
+      if (exitCode !== 0)
+        root.tailscaleMessage = String(tailscaleActionError.text || tailscaleActionOutput.text || "")
+          .trim().slice(0, 220) || strings.t("tailscale.actionFailed")
+      Qt.callLater(root.refreshTailscale)
+    }
+    function onErrorOccurred(error) {
+      root.tailscaleMessage = strings.t("tailscale.actionFailed")
+    }
+  }
+
   Process {
     id: vpnActionProcess
     stdout: StdioCollector { id: vpnActionOutput; waitForEnd: true }
@@ -1048,7 +1115,7 @@ Ui.Panel {
       context: Qt.WindowShortcut
       enabled: root.opened
       onActivated: {
-        if (root.page === "wifi" || root.page === "bluetooth") root.page = "home"
+        if (root.page === "wifi" || root.page === "bluetooth" || root.page === "vpn") root.page = "home"
         else root.close()
       }
     }
@@ -1195,7 +1262,8 @@ Ui.Panel {
               spacing: Style.space(8)
 
               IconButton {
-                visible: root.page !== "home" && root.page !== "wifi" && root.page !== "bluetooth"
+                visible: root.page !== "home" && root.page !== "wifi"
+                  && root.page !== "bluetooth" && root.page !== "vpn"
                 glyph: Commons.I18n.rightToLeft ? "\uf105" : "\uf104"
                 onClicked: root.page = "home"
               }
@@ -1221,9 +1289,8 @@ Ui.Panel {
             StackLayout {
               Layout.fillWidth: true
               Layout.fillHeight: true
-              currentIndex: root.page === "vpn" ? 1
-                : root.page === "phone" ? 2
-                : root.page === "notifications" ? 3 : 0
+              currentIndex: root.page === "phone" ? 1
+                : root.page === "notifications" ? 2 : 0
 
               ColumnLayout {
                 id: homePage
@@ -1425,7 +1492,7 @@ Ui.Panel {
                   QuickTile {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.columnSpan: 2
+                    showArrow: true
                     title: strings.t("control.vpn")
                     symbol: "\uf132"
                     active: root.vpnConnected
@@ -1434,7 +1501,34 @@ Ui.Panel {
                       root.page = "vpn"
                       root.refreshVpn()
                     }
+                    onArrowClicked: {
+                      root.page = "vpn"
+                      root.refreshVpn()
+                    }
                   }
+
+                  QuickTile {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    title: strings.t("control.tailscale")
+                    symbol: "\uf0ac"
+                    active: root.tailscaleState === "Running"
+                    status: root.tailscaleStatusText()
+                    toggleEnabled: Model.tailscaleCommand(root.tailscaleState) !== null
+                      && !tailscaleActionProcess.running
+                    onClicked: root.toggleTailscale()
+                  }
+                }
+
+                Text {
+                  Layout.fillWidth: true
+                  visible: root.tailscaleMessage !== "" || root.tailscaleStatusError !== ""
+                  textFormat: Text.PlainText
+                  text: root.tailscaleMessage !== "" ? root.tailscaleMessage : root.tailscaleStatusError
+                  color: Commons.Color.urgent
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.WordWrap
                 }
 
                 Rectangle {
@@ -1743,74 +1837,6 @@ Ui.Panel {
                   font.family: Style.font.family
                   font.pixelSize: Style.font.bodySmall
                   wrapMode: Text.WordWrap
-                }
-              }
-
-              ScrollView {
-                id: vpnScroll
-                clip: true
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
-
-                ColumnLayout {
-                  width: vpnScroll.availableWidth
-                  spacing: Style.space(10)
-
-                  Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: strings.t("vpn.description")
-                    color: Commons.Color.muted
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WordWrap
-                  }
-
-                  Repeater {
-                    model: root.vpnProfiles
-                    QuickTile {
-                      required property var modelData
-                      Layout.fillWidth: true
-                      title: modelData.name
-                      symbol: "\uf132"
-                      active: !!modelData.connected
-                      status: strings.t(modelData.connected ? "state.connected" : "state.disconnected")
-                      enabled: !vpnActionProcess.running
-                      onClicked: root.toggleVpn(modelData)
-                    }
-                  }
-
-                  Text {
-                    Layout.fillWidth: true
-                    visible: root.vpnKnown && root.vpnProfiles.length === 0 && root.vpnMessage === ""
-                    textFormat: Text.PlainText
-                    text: strings.t("vpn.none")
-                    color: Commons.Color.muted
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WordWrap
-                  }
-
-                  Text {
-                    Layout.fillWidth: true
-                    visible: !root.vpnKnown
-                    textFormat: Text.PlainText
-                    text: strings.t("state.checking")
-                    color: Commons.Color.muted
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                  }
-
-                  Text {
-                    Layout.fillWidth: true
-                    visible: root.vpnMessage !== ""
-                    textFormat: Text.PlainText
-                    text: root.vpnMessage
-                    color: root.vpnMessage === strings.t("vpn.actionSucceeded")
-                      ? Commons.Color.accent : Commons.Color.urgent
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WordWrap
-                  }
                 }
               }
 
@@ -2241,10 +2267,12 @@ Ui.Panel {
           ConnectivityPopup {
             id: connectivityPopup
             parent: drawer
-            title: strings.t(root.page === "bluetooth" ? "page.bluetooth" : "page.wifi")
-            currentIndex: root.page === "bluetooth" ? 1 : 0
+            title: strings.t(root.page === "bluetooth" ? "page.bluetooth"
+              : root.page === "vpn" ? "page.vpn" : "page.wifi")
+            currentIndex: root.page === "bluetooth" ? 1 : root.page === "vpn" ? 2 : 0
             onClosed: {
-              if (root.page === "wifi" || root.page === "bluetooth") root.page = "home"
+              if (root.page === "wifi" || root.page === "bluetooth" || root.page === "vpn")
+                root.page = "home"
             }
               ScrollView {
                 id: wifiScroll
@@ -2597,6 +2625,75 @@ Ui.Panel {
                   }
                 }
               }
+
+              ScrollView {
+                id: vpnScroll
+                clip: true
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+                ColumnLayout {
+                  width: vpnScroll.availableWidth
+                  spacing: Style.space(10)
+
+                  Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: strings.t("vpn.description")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Repeater {
+                    model: root.vpnProfiles
+                    QuickTile {
+                      required property var modelData
+                      Layout.fillWidth: true
+                      title: modelData.name
+                      symbol: "\uf132"
+                      active: !!modelData.connected
+                      status: strings.t(modelData.connected ? "state.connected" : "state.disconnected")
+                      enabled: !vpnActionProcess.running
+                      onClicked: root.toggleVpn(modelData)
+                    }
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.vpnKnown && root.vpnProfiles.length === 0 && root.vpnMessage === ""
+                    textFormat: Text.PlainText
+                    text: strings.t("vpn.none")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: !root.vpnKnown
+                    textFormat: Text.PlainText
+                    text: strings.t("state.checking")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.vpnMessage !== ""
+                    textFormat: Text.PlainText
+                    text: root.vpnMessage
+                    color: root.vpnMessage === strings.t("vpn.actionSucceeded")
+                      ? Commons.Color.accent : Commons.Color.urgent
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+                }
+              }
+
           }
         }
       }
