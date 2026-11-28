@@ -66,7 +66,9 @@ remains in the bar layout, remove only that entry from `shell.json`.
   "Set up Wi‑Fi" button after one USB connection). Already authorized USB devices work too.
 - Laptop battery status is shown at the bottom through UPower. While
   discharging, the panel displays UPower's remaining-time estimate when
-  available; it does not invent an estimate when the service has none.
+  available; it does not invent an estimate when the service has none. When
+  charging is held at a threshold it shows “Holding”. Expand the battery card
+  to select an available Omarchy power profile for the current power source.
 - The footer shows CPU and RAM usage, CPU package temperature, and free-space
   percentages for `/` and `/home`. Temperature uses `sensors` (lm_sensors); unavailable
   readings are shown as a dash.

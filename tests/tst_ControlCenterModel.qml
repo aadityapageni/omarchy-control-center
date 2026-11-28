@@ -151,6 +151,31 @@ TestCase {
     compare(Model.remainingBatteryTime("unknown"), null)
   }
 
+  function test_battery_holding_and_actual_charging() {
+    var charging = 1, pending = 2, full = 3
+    var battery = { isPresent: true, state: pending, percentage: 0.79, changeRate: 0 }
+    verify(Model.batteryIsHolding(battery, false, charging, pending, full))
+    verify(!Model.batteryIsHolding(battery, true, charging, pending, full))
+    battery.state = charging
+    verify(Model.batteryIsHolding(battery, false, charging, pending, full))
+    battery.changeRate = 8
+    verify(!Model.batteryIsHolding(battery, false, charging, pending, full))
+    battery.state = full
+    verify(Model.batteryIsHolding(battery, false, charging, pending, full))
+    battery.percentage = 1
+    verify(!Model.batteryIsHolding(battery, false, charging, pending, full))
+  }
+
+  function test_available_power_profiles() {
+    compare(Model.powerProfiles("power-saver\t0\nbalanced\t1\nperformance\t0\n"), {
+      profiles: ["power-saver", "balanced", "performance"], active: "balanced"
+    })
+    compare(Model.powerProfiles("balanced\t1\nperformance\t1\n"), null)
+    compare(Model.powerProfiles("balanced\t0\n"), null)
+    compare(Model.powerProfiles("unexpected\t1\n"), null)
+    compare(Model.powerProfiles(""), null)
+  }
+
   function test_kdeconnect_parser_accepts_installed_cli_output() {
     var rows = Model.parseKdeConnectDevices(
       "7f1e91bc_1005_44a6_85ed_f8768083e938 Xiaomi 12 Pro\n"

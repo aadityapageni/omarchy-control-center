@@ -218,6 +218,31 @@ function remainingBatteryTime(seconds) {
   }
 }
 
+function batteryIsHolding(device, onBattery, charging, pendingCharge, fullyCharged) {
+  if (!device || !device.isPresent || onBattery) return false
+  if (device.state === pendingCharge) return true
+  if (device.state === fullyCharged) return device.percentage < 0.99
+  if (device.state !== charging || device.percentage >= 0.99) return false
+  return (typeof device.changeRate === "number" && isFinite(device.changeRate)
+      && device.changeRate >= 0 && device.changeRate <= 0.2)
+    || (typeof device.timeToFull === "number" && isFinite(device.timeToFull)
+      && device.timeToFull >= 8 * 60 * 60)
+}
+
+function powerProfiles(raw) {
+  var lines = String(raw || "").trim().split("\n")
+  var profiles = []
+  var active = ""
+  for (var i = 0; i < lines.length; i++) {
+    var match = /^(power-saver|balanced|performance)\t([01])$/.exec(lines[i].trim())
+    if (!match || profiles.indexOf(match[1]) >= 0 || (match[2] === "1" && active !== ""))
+      return null
+    profiles.push(match[1])
+    if (match[2] === "1") active = match[1]
+  }
+  return profiles.length > 0 && active !== "" ? { profiles: profiles, active: active } : null
+}
+
 function parseKdeConnectDevices(raw) {
   var text = String(raw || "")
   if (text.length > 32768) return null

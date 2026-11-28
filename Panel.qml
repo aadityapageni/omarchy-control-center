@@ -68,6 +68,11 @@ Ui.Panel {
   property var wifiScannerDevice: null
   property bool ownsWifiScanning: false
   property bool ownsBluetoothDiscovery: false
+  property bool powerProfilesExpanded: false
+  property var availablePowerProfiles: []
+  property string activePowerProfile: ""
+  property string expectedPowerProfile: ""
+  property string powerProfileErrorKey: ""
 
   readonly property var bluetoothAdapter: Bluetooth.defaultAdapter
   readonly property var bluetoothDevices: bluetoothAdapter && bluetoothAdapter.devices
@@ -117,9 +122,10 @@ Ui.Panel {
     && Number(systemBattery.percentage) >= 0 && Number(systemBattery.percentage) <= 1)
   readonly property int systemBatteryPercent: systemBatteryAvailable
     ? Math.round(Number(systemBattery.percentage) * 100) : -1
+  readonly property bool systemBatteryHolding: Model.batteryIsHolding(systemBattery, UPower.onBattery,
+    UPowerDeviceState.Charging, UPowerDeviceState.PendingCharge, UPowerDeviceState.FullyCharged)
   readonly property bool systemBatteryCharging: !!(systemBattery
-    && (systemBattery.state === UPowerDeviceState.Charging
-      || systemBattery.state === UPowerDeviceState.PendingCharge))
+    && systemBattery.state === UPowerDeviceState.Charging && !systemBatteryHolding)
   readonly property bool systemBatteryDischarging: !!(systemBattery
     && systemBattery.state === UPowerDeviceState.Discharging)
   readonly property var systemBatteryTimeRemaining: systemBattery && !systemBatteryCharging
@@ -467,6 +473,7 @@ Ui.Panel {
 
   function batteryStatusLabel() {
     if (!systemBatteryAvailable) return strings.t("battery.unavailable")
+    if (systemBatteryHolding) return strings.t("battery.holding")
     if (systemBatteryCharging) return strings.t("battery.charging")
     if (systemBatteryDischarging) return batteryRemainingLabel()
     if (systemBattery.state === UPowerDeviceState.FullyCharged)
@@ -476,6 +483,20 @@ Ui.Panel {
     if (systemBattery.state === UPowerDeviceState.PendingDischarge)
       return strings.t("battery.remainingUnknown")
     return strings.t("battery.statusUnknown")
+  }
+
+  function refreshPowerProfiles() {
+    if (!powerProfileListProcess.running && !powerProfileSetProcess.running)
+      powerProfileListProcess.running = true
+  }
+
+  function setPowerProfile(profile) {
+    if (powerProfileListProcess.running || powerProfileSetProcess.running
+        || availablePowerProfiles.indexOf(profile) < 0 || profile === activePowerProfile) return
+    expectedPowerProfile = profile
+    powerProfileErrorKey = ""
+    powerProfileSetProcess.command = ["timeout", "15", "omarchy", "powerprofiles", "set", "autodetect", profile]
+    powerProfileSetProcess.running = true
   }
 
   function splitNmcliFields(line) {
@@ -713,6 +734,55 @@ Ui.Panel {
     onExited: function(exitCode) {
       if (exitCode !== 0) root.errorKey = "error.audioOutput"
     }
+  }
+
+  Process {
+    id: powerProfileListProcess
+    command: ["timeout", "8", "omarchy", "powerprofiles", "list", "--active-state"]
+    stdout: StdioCollector { id: powerProfileListOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      var result = exitCode === 0 ? Model.powerProfiles(powerProfileListOutput.text) : null
+      if (!result) {
+        root.availablePowerProfiles = []
+        root.powerProfileErrorKey = "battery.profilesUnavailable"
+      } else {
+        root.availablePowerProfiles = result.profiles
+        root.activePowerProfile = result.active
+        if (root.expectedPowerProfile !== "") {
+          root.powerProfileErrorKey = result.active === root.expectedPowerProfile ? "" : "battery.profileFailed"
+          root.expectedPowerProfile = ""
+        } else if (root.powerProfileErrorKey === "battery.profilesUnavailable") {
+          root.powerProfileErrorKey = ""
+        }
+      }
+    }
+    function onErrorOccurred(error) {
+      root.availablePowerProfiles = []
+      root.powerProfileErrorKey = "battery.profilesUnavailable"
+    }
+  }
+
+  Process {
+    id: powerProfileSetProcess
+    onExited: function(exitCode) {
+      if (exitCode !== 0) {
+        root.expectedPowerProfile = ""
+        root.powerProfileErrorKey = "battery.profileFailed"
+      }
+      Qt.callLater(root.refreshPowerProfiles)
+    }
+    function onErrorOccurred(error) {
+      root.expectedPowerProfile = ""
+      root.powerProfileErrorKey = "battery.profileFailed"
+      Qt.callLater(root.refreshPowerProfiles)
+    }
+  }
+
+  Timer {
+    interval: 5000
+    running: root.opened && root.page === "home" && root.powerProfilesExpanded
+    repeat: true
+    onTriggered: root.refreshPowerProfiles()
   }
 
   Timer {
@@ -1832,6 +1902,62 @@ Ui.Panel {
                         font.pixelSize: Style.font.subtitle
                         font.bold: true
                       }
+
+                      IconButton {
+                        glyph: root.powerProfilesExpanded ? "\uf077" : "\uf078"
+                        Accessible.name: strings.t("battery.profiles")
+                        onClicked: {
+                          root.powerProfilesExpanded = !root.powerProfilesExpanded
+                          if (root.powerProfilesExpanded) root.refreshPowerProfiles()
+                        }
+                      }
+                    }
+
+                    RowLayout {
+                      Layout.fillWidth: true
+                      visible: root.powerProfilesExpanded && root.availablePowerProfiles.length > 0
+                      spacing: Style.space(4)
+
+                      Repeater {
+                        model: root.availablePowerProfiles
+                        Button {
+                          required property string modelData
+                          Layout.fillWidth: true
+                          padding: Style.space(6)
+                          enabled: !powerProfileListProcess.running && !powerProfileSetProcess.running
+                            && modelData !== root.activePowerProfile
+                          background: Rectangle {
+                            radius: Style.cornerRadius
+                            color: modelData === root.activePowerProfile
+                              ? Commons.Color.accent : Qt.rgba(Commons.Color.foreground.r,
+                                Commons.Color.foreground.g, Commons.Color.foreground.b, 0.1)
+                          }
+                          contentItem: Text {
+                            textFormat: Text.PlainText
+                            text: strings.t("battery.profile." + modelData)
+                            color: modelData === root.activePowerProfile
+                              ? Commons.Color.background : Commons.Color.foreground
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.bodySmall
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                          }
+                          onClicked: root.setPowerProfile(modelData)
+                        }
+                      }
+                    }
+
+                    Text {
+                      Layout.fillWidth: true
+                      visible: root.powerProfilesExpanded
+                        && (root.powerProfileErrorKey !== "" || root.availablePowerProfiles.length === 0)
+                      textFormat: Text.PlainText
+                      text: strings.t(root.powerProfileErrorKey !== ""
+                        ? root.powerProfileErrorKey : "state.checking")
+                      color: root.powerProfileErrorKey !== "" ? Commons.Color.urgent : Commons.Color.foreground
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      wrapMode: Text.Wrap
                     }
 
                     SystemMetrics {
