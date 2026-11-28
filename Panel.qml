@@ -1041,7 +1041,7 @@ Ui.Panel {
                           toggleEnabled: root.wifiAvailable
                           arrowEnabled: root.wifiAvailable
                           title: strings.t("control.wifi")
-                          symbol: "⌁"
+                          symbol: "\uf1eb"
                           active: root.wifiAvailable && Networking.wifiEnabled
                           status: root.wifiQuickStatus
                           onClicked: root.toggleWifi()
@@ -1058,7 +1058,7 @@ Ui.Panel {
                           toggleEnabled: !!root.bluetoothAdapter && !bluetoothProcess.running
                           arrowEnabled: !!root.bluetoothAdapter
                           title: strings.t("control.bluetooth")
-                          symbol: "ᛒ"
+                          symbol: "\uf293"
                           active: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
                           status: root.bluetoothQuickStatus
                           onClicked: root.toggleBluetooth()
@@ -1072,7 +1072,7 @@ Ui.Panel {
                           Layout.fillWidth: true
                           Layout.minimumWidth: 0
                           title: strings.t("control.vpn")
-                          symbol: "⌑"
+                          symbol: "\uf132"
                           active: root.vpnConnected
                           status: root.vpnStatusText()
                           onClicked: {
@@ -1228,71 +1228,6 @@ Ui.Panel {
                             }
                           }
                         }
-                      }
-                    }
-                  }
-
-                  Rectangle {
-                    Layout.fillWidth: true
-                    Layout.row: 2
-                    implicitHeight: batteryContent.implicitHeight + Style.space(24)
-                    radius: Style.cornerRadius
-                    color: root.cardFill
-                    border.width: root.cardBorderWidth
-                    border.color: root.cardBorder
-
-                    RowLayout {
-                      id: batteryContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(10)
-
-                      Text {
-                        textFormat: Text.PlainText
-                        text: "▰"
-                        color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
-                          ? Commons.Color.urgent : Commons.Color.accent
-                        font.family: Style.font.family
-                        font.pixelSize: Style.space(28)
-                      }
-
-                      ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.space(2)
-
-                        Text {
-                          Layout.fillWidth: true
-                          textFormat: Text.PlainText
-                          text: strings.t("battery.laptop")
-                          color: Commons.Color.foreground
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.body
-                          font.bold: true
-                        }
-
-                        Text {
-                          Layout.fillWidth: true
-                          textFormat: Text.PlainText
-                          text: root.batteryStatusLabel()
-                          color: root.systemBatteryDischarging
-                            ? Commons.Color.muted : Commons.Color.accent
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.bodySmall
-                          wrapMode: Text.WordWrap
-                        }
-                      }
-
-                      Text {
-                        textFormat: Text.PlainText
-                        text: root.systemBatteryAvailable
-                          ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
-                          : strings.t("battery.unavailable")
-                        color: root.systemBatteryAvailable
-                          ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
-                          : Commons.Color.muted
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.subtitle
-                        font.bold: true
                       }
                     }
                   }
@@ -1546,7 +1481,7 @@ Ui.Panel {
                       required property var modelData
                       Layout.fillWidth: true
                       title: modelData.name
-                      symbol: modelData.type === "wireguard" ? "⌁" : "⌑"
+                      symbol: "\uf132"
                       active: !!modelData.connected
                       status: strings.t(modelData.connected ? "state.connected" : "state.disconnected")
                       enabled: !vpnActionProcess.running
@@ -2323,6 +2258,71 @@ Ui.Panel {
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
                   }
+                }
+              }
+            }
+
+            Rectangle {
+              visible: root.page === "home"
+              Layout.fillWidth: true
+              implicitHeight: batteryContent.implicitHeight + Style.space(24)
+              radius: Style.cornerRadius
+              color: root.cardFill
+              border.width: root.cardBorderWidth
+              border.color: root.cardBorder
+
+              RowLayout {
+                id: batteryContent
+                anchors.fill: parent
+                anchors.margins: Style.space(12)
+                spacing: Style.space(10)
+
+                Text {
+                  textFormat: Text.PlainText
+                  text: "▰"
+                  color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
+                    ? Commons.Color.urgent : Commons.Color.accent
+                  font.family: Style.font.family
+                  font.pixelSize: Style.space(28)
+                }
+
+                ColumnLayout {
+                  Layout.fillWidth: true
+                  spacing: Style.space(2)
+
+                  Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: strings.t("battery.laptop")
+                    color: Commons.Color.foreground
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: root.batteryStatusLabel()
+                    color: root.systemBatteryDischarging
+                      ? Commons.Color.muted : Commons.Color.accent
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  text: root.systemBatteryAvailable
+                    ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
+                    : strings.t("battery.unavailable")
+                  color: root.systemBatteryAvailable
+                    ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
+                    : Commons.Color.muted
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.subtitle
+                  font.bold: true
                 }
               }
             }

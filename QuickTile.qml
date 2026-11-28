@@ -71,8 +71,10 @@ Item {
           color: root.active ? Commons.Color.background
             : Commons.Color.foreground
           opacity: toggleButton.enabled || root.active ? 1 : 0.58
-          font.family: Style.font.family
-          font.pixelSize: Style.space(28)
+          Layout.preferredWidth: Style.space(30)
+          horizontalAlignment: Text.AlignHCenter
+          font.family: "CaskaydiaMono Nerd Font"
+          font.pixelSize: Style.space(24)
         }
 
         ColumnLayout {
