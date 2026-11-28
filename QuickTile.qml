@@ -95,7 +95,7 @@ Item {
             textFormat: Text.PlainText
             text: root.title
             color: root.active ? Commons.Color.background : Commons.Color.foreground
-            opacity: toggleButton.enabled || root.active ? 1 : 0.68
+            opacity: toggleButton.enabled || root.active ? 1 : 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.body
             font.bold: true
@@ -107,7 +107,7 @@ Item {
             textFormat: Text.PlainText
             text: root.status
             color: root.active ? Commons.Color.background : Commons.Color.foreground
-            opacity: root.active ? 0.82 : 0.72
+            opacity: toggleButton.enabled || root.active ? 0.85 : 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
             elide: Text.ElideRight

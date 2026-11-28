@@ -1296,8 +1296,7 @@ Ui.Panel {
                 textFormat: Text.PlainText
                 text: root.displayPageTitle
                 color: Commons.Color.foreground
-                font.family: root.bar && root.bar.fontFamily !== ""
-                  ? root.bar.fontFamily : Style.font.family
+                font.family: Style.font.family
                 font.pixelSize: Style.font.title
                 font.bold: true
                 elide: Text.ElideRight
@@ -1393,7 +1392,7 @@ Ui.Panel {
                           ? Commons.I18n.formatNumber(Math.round(Math.min(1, root.audioVolume) * 100)) + "%"
                           : "–"
                         color: Commons.Color.foreground
-                        opacity: 0.75
+                        opacity: 0.85
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
                       }
@@ -1416,7 +1415,7 @@ Ui.Panel {
                             ? root.audioSinkOptions[root.audioSinkIndex].label
                             : strings.t("audio.noOutputs")
                           color: Commons.Color.foreground
-                          opacity: 0.7
+                          opacity: 0.85
                           font.family: Style.font.family
                           font.pixelSize: Style.font.bodySmall
                           elide: Text.ElideRight
@@ -1426,7 +1425,7 @@ Ui.Panel {
                           textFormat: Text.PlainText
                           text: root.audioOutputMenuOpen ? "\uf106" : "\uf107"
                           color: Commons.Color.foreground
-                          opacity: 0.7
+                          opacity: 0.85
                           font.family: "CaskaydiaMono Nerd Font"
                           font.pixelSize: Style.space(14)
                         }
@@ -1464,7 +1463,7 @@ Ui.Panel {
                       textFormat: Text.PlainText
                       text: strings.t("display.none")
                       color: Commons.Color.foreground
-                      opacity: 0.7
+                      opacity: 0.85
                       font.family: Style.font.family
                       font.pixelSize: Style.font.bodySmall
                     }
@@ -1664,7 +1663,7 @@ Ui.Panel {
                       textFormat: Text.PlainText
                       text: root.phoneMirrorMessage !== "" ? root.phoneMirrorMessage : root.phoneActionMessage
                       color: Commons.Color.foreground
-                      opacity: 0.75
+                      opacity: 0.85
                       font.family: Style.font.family
                       font.pixelSize: Style.font.bodySmall
                       wrapMode: Text.WordWrap
@@ -1758,7 +1757,7 @@ Ui.Panel {
                       ? "notifications.empty" : "error.notificationHistory")
                     color: root.notificationHistoryAvailable
                       ? Commons.Color.foreground : Commons.Color.urgent
-                    opacity: root.notificationHistoryAvailable ? 0.6 : 1
+                    opacity: root.notificationHistoryAvailable ? 0.85 : 1
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -1823,9 +1822,8 @@ Ui.Panel {
                           Layout.fillWidth: true
                           textFormat: Text.PlainText
                           text: root.batteryStatusLabel()
-                          color: root.systemBatteryDischarging
-                            ? Commons.Color.foreground : Commons.Color.accent
-                          opacity: root.systemBatteryDischarging ? 0.7 : 1
+                          color: Commons.Color.foreground
+                          opacity: 0.85
                           font.family: Style.font.family
                           font.pixelSize: Style.font.bodySmall
                           wrapMode: Text.WordWrap
@@ -1839,7 +1837,7 @@ Ui.Panel {
                           : strings.t("battery.unavailable")
                         color: root.systemBatteryAvailable
                           ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
-                          : Commons.Color.muted
+                          : Commons.Color.foreground
                         font.family: Style.font.family
                         font.pixelSize: Style.font.subtitle
                         font.bold: true
@@ -1879,7 +1877,7 @@ Ui.Panel {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: strings.t("phone.description")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -1923,7 +1921,7 @@ Ui.Panel {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         text: strings.t("phone.mirrorHelp")
-                        color: Commons.Color.muted
+                        color: Commons.Color.foreground
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
                         wrapMode: Text.WordWrap
@@ -1952,20 +1950,20 @@ Ui.Panel {
                           textFormat: Text.PlainText
                           text: strings.t("phone.pairHelp")
                           color: Commons.Color.foreground
-                          opacity: 0.7
+                          opacity: 0.85
                           font.family: Style.font.family
                           font.pixelSize: Style.font.bodySmall
                           wrapMode: Text.WordWrap
                         }
 
-                        TextField {
+                        Ui.TextField {
                           Layout.fillWidth: true
                           placeholderText: strings.t("phone.pairEndpoint")
                           text: root.pairingEndpoint
                           onTextEdited: root.pairingEndpoint = text
                         }
 
-                        TextField {
+                        Ui.TextField {
                           Layout.fillWidth: true
                           placeholderText: strings.t("phone.pairCode")
                           inputMethodHints: Qt.ImhDigitsOnly
@@ -2030,7 +2028,7 @@ Ui.Panel {
                         visible: !root.phoneMirrorDevicesChecked
                         textFormat: Text.PlainText
                         text: strings.t("state.checking")
-                        color: Commons.Color.muted
+                        color: Commons.Color.foreground
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
                       }
@@ -2040,7 +2038,7 @@ Ui.Panel {
                         visible: root.phoneMirrorDevicesChecked && root.phoneMirrorDevices.length === 0
                         textFormat: Text.PlainText
                         text: strings.t("phone.mirrorNoDevices")
-                        color: Commons.Color.muted
+                        color: Commons.Color.foreground
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
                         wrapMode: Text.WordWrap
@@ -2121,8 +2119,8 @@ Ui.Panel {
                             text: strings.t(!modelData.paired
                               ? "phone.pairingAvailable"
                               : (modelData.available ? "phone.connected" : "phone.offline"))
-                            color: modelData.available && modelData.paired
-                              ? Commons.Color.accent : Commons.Color.muted
+                            color: Commons.Color.foreground
+                            opacity: 0.85
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                           }
@@ -2136,7 +2134,7 @@ Ui.Panel {
                           Text {
                             textFormat: Text.PlainText
                             text: strings.t("battery.phone")
-                            color: Commons.Color.muted
+                            color: Commons.Color.foreground
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                           }
@@ -2160,8 +2158,7 @@ Ui.Panel {
                           Text {
                             textFormat: Text.PlainText
                             text: root.phoneBatteryLabel(phoneBatteryLoader.item)
-                            color: phoneBatteryLoader.item && phoneBatteryLoader.item.available
-                              ? Commons.Color.foreground : Commons.Color.muted
+                            color: Commons.Color.foreground
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                           }
@@ -2211,7 +2208,7 @@ Ui.Panel {
                     visible: !root.phoneChecked
                     textFormat: Text.PlainText
                     text: strings.t("state.checking")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                   }
@@ -2221,7 +2218,7 @@ Ui.Panel {
                     visible: root.phoneChecked && (!root.phoneToolAvailable || root.phoneDevices.length === 0)
                     textFormat: Text.PlainText
                     text: strings.t(root.phoneToolAvailable ? "phone.notPaired" : "phone.unavailable")
-                    color: root.phoneToolAvailable ? Commons.Color.muted : Commons.Color.urgent
+                    color: root.phoneToolAvailable ? Commons.Color.foreground : Commons.Color.urgent
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2255,7 +2252,7 @@ Ui.Panel {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: strings.t("notifications.subtitle")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2278,7 +2275,7 @@ Ui.Panel {
                     text: strings.t(root.notificationHistoryAvailable
                       ? "notifications.empty" : "error.notificationHistory")
                     color: root.notificationHistoryAvailable
-                      ? Commons.Color.muted : Commons.Color.urgent
+                      ? Commons.Color.foreground : Commons.Color.urgent
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2316,7 +2313,7 @@ Ui.Panel {
                       Layout.fillWidth: true
                       textFormat: Text.PlainText
                       text: strings.t("wifi.description")
-                      color: Commons.Color.muted
+                      color: Commons.Color.foreground
                       font.family: Style.font.family
                       font.pixelSize: Style.font.bodySmall
                       wrapMode: Text.WordWrap
@@ -2334,7 +2331,7 @@ Ui.Panel {
                     visible: !root.wifiAvailable
                     textFormat: Text.PlainText
                     text: strings.t("wifi.unavailable")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2345,7 +2342,7 @@ Ui.Panel {
                     visible: root.wifiAvailable && !Networking.wifiEnabled
                     textFormat: Text.PlainText
                     text: strings.t("wifi.turnOn")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2378,7 +2375,7 @@ Ui.Panel {
                         Text {
                           textFormat: Text.PlainText
                           text: "⌁"
-                          color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                          color: modelData.connected ? Commons.Color.accent : Commons.Color.foreground
                           font.family: Style.font.family
                           font.pixelSize: Style.space(24)
                         }
@@ -2407,7 +2404,8 @@ Ui.Panel {
                                 Model.wifiSignalPercent(modelData.signalStrength) === null
                                   ? "—" : Commons.I18n.formatNumber(
                                     Model.wifiSignalPercent(modelData.signalStrength)) + "%")
-                            color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                            color: Commons.Color.foreground
+                            opacity: 0.85
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                             elide: Text.ElideRight
@@ -2429,7 +2427,7 @@ Ui.Panel {
                       && root.wifiScannerDevice !== null
                     textFormat: Text.PlainText
                     text: strings.t("wifi.scanning")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2441,7 +2439,7 @@ Ui.Panel {
                       && root.wifiNetworks.length === 0 && root.wifiScannerDevice === null
                     textFormat: Text.PlainText
                     text: strings.t("wifi.noNetworks")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2473,10 +2471,10 @@ Ui.Panel {
                         elide: Text.ElideRight
                       }
 
-                      TextField {
+                      Ui.TextField {
                         Layout.fillWidth: true
                         placeholderText: strings.t("wifi.password")
-                        echoMode: TextInput.Password
+                        password: true
                         text: root.wifiPassphrase
                         onTextEdited: root.wifiPassphrase = text
                         onAccepted: root.submitWifiPassphrase()
@@ -2533,7 +2531,7 @@ Ui.Panel {
                       Layout.fillWidth: true
                       textFormat: Text.PlainText
                       text: strings.t("bluetooth.description")
-                      color: Commons.Color.muted
+                      color: Commons.Color.foreground
                       font.family: Style.font.family
                       font.pixelSize: Style.font.bodySmall
                       wrapMode: Text.WordWrap
@@ -2552,7 +2550,7 @@ Ui.Panel {
                     visible: !root.bluetoothAdapter || !root.bluetoothAdapter.enabled
                     textFormat: Text.PlainText
                     text: strings.t("bluetooth.turnOnToScan")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2578,7 +2576,7 @@ Ui.Panel {
                         Text {
                           textFormat: Text.PlainText
                           text: "ᛒ"
-                          color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                          color: modelData.connected ? Commons.Color.accent : Commons.Color.foreground
                           font.family: Style.font.family
                           font.pixelSize: Style.space(24)
                         }
@@ -2605,7 +2603,8 @@ Ui.Panel {
                               : (modelData.connected ? "bluetooth.connected"
                                 : (modelData.paired || modelData.bonded || modelData.trusted
                                   ? "bluetooth.paired" : "bluetooth.available")))
-                            color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                            color: Commons.Color.foreground
+                            opacity: 0.85
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                             elide: Text.ElideRight
@@ -2633,7 +2632,7 @@ Ui.Panel {
                     textFormat: Text.PlainText
                     text: strings.t(root.bluetoothAdapter && root.bluetoothAdapter.discovering
                       ? "bluetooth.noDevicesScanning" : "bluetooth.noDevices")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2665,7 +2664,7 @@ Ui.Panel {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: strings.t("vpn.description")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2690,7 +2689,7 @@ Ui.Panel {
                     visible: root.vpnKnown && root.vpnProfiles.length === 0 && root.vpnMessage === ""
                     textFormat: Text.PlainText
                     text: strings.t("vpn.none")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
@@ -2701,7 +2700,7 @@ Ui.Panel {
                     visible: !root.vpnKnown
                     textFormat: Text.PlainText
                     text: strings.t("state.checking")
-                    color: Commons.Color.muted
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                   }

@@ -99,7 +99,7 @@ ScrollView {
               textFormat: Text.PlainText
               text: modelData.application
               color: Commons.Color.foreground
-              opacity: 0.7
+              opacity: 0.85
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
               elide: Text.ElideRight
@@ -121,7 +121,7 @@ ScrollView {
               text: root.strings ? root.strings.t(modelData.playing
                 ? "media.playing" : "media.paused") : ""
               color: Commons.Color.foreground
-              opacity: 0.7
+              opacity: 0.85
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
             }

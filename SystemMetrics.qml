@@ -119,7 +119,7 @@ Item {
             textFormat: Text.PlainText
             text: modelData.label
             color: Commons.Color.foreground
-            opacity: 0.75
+            opacity: 0.85
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
           }

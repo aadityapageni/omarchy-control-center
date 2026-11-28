@@ -145,7 +145,7 @@ Rectangle {
         textFormat: Text.PlainText
         text: root.player ? String(root.player.identity || "") : ""
         color: Commons.Color.foreground
-        opacity: 0.7
+        opacity: 0.85
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         elide: Text.ElideRight
@@ -170,7 +170,7 @@ Rectangle {
         textFormat: Text.PlainText
         text: root.artist
         color: Commons.Color.foreground
-        opacity: 0.75
+        opacity: 0.85
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         elide: Text.ElideRight

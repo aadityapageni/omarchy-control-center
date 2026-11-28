@@ -104,7 +104,7 @@ Item {
       textFormat: Text.PlainText
       text: root.monitorName
       color: Commons.Color.foreground
-      opacity: 0.7
+      opacity: 0.85
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
       elide: Text.ElideRight
@@ -148,7 +148,7 @@ Item {
         textFormat: Text.PlainText
         text: root.available ? Commons.I18n.formatNumber(root.percent) + "%" : "–"
         color: Commons.Color.foreground
-        opacity: 0.75
+        opacity: 0.85
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }

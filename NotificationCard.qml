@@ -71,7 +71,7 @@ Rectangle {
         visible: root.row.app !== ""
         textFormat: Text.PlainText
         text: root.row.app
-        color: Commons.Color.accent
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         elide: Text.ElideRight
@@ -96,7 +96,7 @@ Rectangle {
         textFormat: Text.PlainText
         text: root.row.body
         color: Commons.Color.foreground
-        opacity: 0.7
+        opacity: 0.85
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         wrapMode: Text.WordWrap
