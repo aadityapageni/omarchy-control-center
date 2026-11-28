@@ -1577,7 +1577,7 @@ Ui.Panel {
                   strings: strings
                   streamsUnavailable: root.audioStreamsUnavailable
                   cardFill: root.cardFill
-                  maxHeight: Math.max(0, homePage.height * 0.3)
+                  maxHeight: Math.max(0, drawer.height * 0.3)
                 }
 
                 RowLayout {
