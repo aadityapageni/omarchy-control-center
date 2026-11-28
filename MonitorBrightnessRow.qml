@@ -13,6 +13,7 @@ Item {
   property var bar: null
   property string monitorName: ""
   property bool focused: false
+  readonly property bool dragging: brightnessSlider.dragging
   property int percent: 0
   property bool available: false
   property string errorText: ""

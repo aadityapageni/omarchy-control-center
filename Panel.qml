@@ -43,6 +43,7 @@ Ui.Panel {
   property bool notificationHistoryAvailable: true
   property var notificationRows: []
   property bool audioOutputMenuOpen: false
+  property bool sliderDragging: false
   property var selectedWifiNetwork: null
   property string wifiPassphrase: ""
   property var wifiScannerDevice: null
@@ -506,6 +507,7 @@ Ui.Panel {
         }
       })
     } else {
+      sliderDragging = false
       stopWifiScan()
       stopBluetoothScan()
       if (bar && bar.activePopout === (hostWidget || root))
@@ -872,12 +874,11 @@ Ui.Panel {
           property real edgeMargin: Style.space(16)
           readonly property real targetWidth: Math.min(
             Style.space(440), Math.max(1, surface.width - edgeMargin * 2))
-          readonly property real targetHeight: Math.max(1, surface.height)
 
           x: root.drawerEntered ? surface.width - width - edgeMargin : surface.width
-          y: 0
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
           width: targetWidth
-          height: targetHeight
           radius: Style.cornerRadius
           color: Commons.Color.popups.background
           border.width: Style.normalBorderWidth
@@ -958,6 +959,7 @@ Ui.Panel {
                 id: homeScroll
                 clip: true
                 ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                contentItem.interactive: !root.sliderDragging
 
                 GridLayout {
                   width: homeScroll.availableWidth
@@ -1098,6 +1100,7 @@ Ui.Panel {
                           bar: root.bar
                           monitorName: String(modelData.name || "")
                           focused: !!modelData.focused
+                          onDraggingChanged: root.sliderDragging = dragging
                           Component.onCompleted: if (root.opened) refresh()
                         }
                       }
@@ -1170,6 +1173,7 @@ Ui.Panel {
                         integer: true
                         value: root.audioAvailable ? root.audioVolume * 100 : 0
                         enabled: root.audioAvailable
+                        onDraggingChanged: root.sliderDragging = dragging
                         onMoved: function(value) { root.setAudioVolume(value) }
                       }
 
