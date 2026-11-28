@@ -1,0 +1,197 @@
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Layouts
+import Quickshell.Services.Mpris
+import qs.Commons as Commons
+import qs.Commons
+
+Rectangle {
+  id: root
+
+  property var player: null
+  property color baseFill: "transparent"
+  property color tint: Commons.Color.accent
+
+  readonly property string title: player ? String(player.trackTitle || "") : ""
+  readonly property string artist: player ? String(player.trackArtist || "") : ""
+  readonly property string artUrl: player ? String(player.trackArtUrl || "") : ""
+  readonly property bool isProxy: !!player && String(player.dbusName || "").indexOf("playerctld") >= 0
+  readonly property bool hasArt: artUrl !== "" && art.status === Image.Ready
+
+  visible: !!player && !isProxy && title !== ""
+  implicitHeight: content.implicitHeight + Style.space(24)
+  radius: Math.max(Style.cornerRadius, Style.space(14))
+  color: root.baseFill
+
+  // Wash of the thumbnail's dominant color over the card.
+  Rectangle {
+    anchors.fill: parent
+    radius: root.radius
+    color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.4)
+    Behavior on color { ColorAnimation { duration: Style.duration(250) } }
+  }
+
+  Canvas {
+    id: sampler
+    width: 16
+    height: 16
+    visible: false
+    renderTarget: Canvas.Image
+    property string loaded: ""
+
+    onPaint: {
+      var ctx = getContext("2d")
+      ctx.clearRect(0, 0, width, height)
+      if (loaded === "") return
+      ctx.drawImage(loaded, 0, 0, width, height)
+      var data = ctx.getImageData(0, 0, width, height).data
+      var r = 0, g = 0, b = 0, weight = 0
+      for (var i = 0; i < data.length; i += 4) {
+        var max = Math.max(data[i], data[i + 1], data[i + 2])
+        var min = Math.min(data[i], data[i + 1], data[i + 2])
+        // Vivid pixels dominate so grey borders don't wash the color out.
+        var w = 0.05 + (max - min) / 255
+        r += data[i] * w
+        g += data[i + 1] * w
+        b += data[i + 2] * w
+        weight += w
+      }
+      if (weight > 0) root.tint = Qt.rgba(r / weight / 255, g / weight / 255, b / weight / 255, 1)
+    }
+
+    onImageLoaded: requestPaint()
+  }
+
+  onArtUrlChanged: {
+    sampler.loaded = ""
+    tint = Commons.Color.accent
+    if (artUrl !== "") {
+      sampler.loaded = artUrl
+      sampler.loadImage(artUrl)
+    }
+  }
+  Component.onCompleted: if (artUrl !== "") {
+    sampler.loaded = artUrl
+    sampler.loadImage(artUrl)
+  }
+
+  RowLayout {
+    id: content
+    anchors.fill: parent
+    anchors.margins: Style.space(12)
+    spacing: Style.space(12)
+
+    Item {
+      Layout.preferredWidth: Style.space(64)
+      Layout.preferredHeight: Style.space(64)
+      Layout.alignment: Qt.AlignVCenter
+
+      Rectangle {
+        id: artMask
+        anchors.fill: parent
+        radius: Style.space(10)
+        visible: false
+        layer.enabled: true
+      }
+
+      Image {
+        id: art
+        anchors.fill: parent
+        source: root.artUrl
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        visible: false
+        layer.enabled: true
+      }
+
+      MultiEffect {
+        anchors.fill: parent
+        source: art
+        maskEnabled: true
+        maskSource: artMask
+        visible: root.hasArt
+      }
+
+      Rectangle {
+        anchors.fill: parent
+        radius: Style.space(10)
+        visible: !root.hasArt
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
+                       Commons.Color.foreground.b, 0.1)
+
+        Text {
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: "\uf001"
+          color: Commons.Color.foreground
+          opacity: 0.7
+          font.family: "CaskaydiaMono Nerd Font"
+          font.pixelSize: Style.space(22)
+        }
+      }
+    }
+
+    ColumnLayout {
+      Layout.fillWidth: true
+      spacing: Style.space(2)
+
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: root.player ? String(root.player.identity || "") : ""
+        color: Commons.Color.foreground
+        opacity: 0.7
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        elide: Text.ElideRight
+      }
+
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: root.title
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.bold: true
+        wrapMode: Text.WordWrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
+      }
+
+      Text {
+        Layout.fillWidth: true
+        visible: root.artist !== ""
+        textFormat: Text.PlainText
+        text: root.artist
+        color: Commons.Color.foreground
+        opacity: 0.75
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        elide: Text.ElideRight
+      }
+
+      RowLayout {
+        spacing: Style.space(4)
+
+        IconButton {
+          glyph: "\uf048"
+          enabled: !!root.player && root.player.canGoPrevious
+          onClicked: root.player.previous()
+        }
+
+        IconButton {
+          glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+          enabled: !!root.player && root.player.canTogglePlaying
+          onClicked: root.player.togglePlaying()
+        }
+
+        IconButton {
+          glyph: "\uf051"
+          enabled: !!root.player && root.player.canGoNext
+          onClicked: root.player.next()
+        }
+      }
+    }
+  }
+}

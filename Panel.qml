@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
@@ -1540,6 +1541,81 @@ Ui.Panel {
                   }
                 }
 
+                Repeater {
+                  model: Mpris.players ? Mpris.players.values : []
+                  delegate: MediaCard {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    player: modelData
+                    baseFill: root.cardFill
+                  }
+                }
+
+                RowLayout {
+                  Layout.fillWidth: true
+                  Layout.topMargin: Style.space(4)
+
+                  Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: strings.t("page.notifications")
+                    color: Commons.Color.foreground
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+                  }
+
+                  Button {
+                    padding: Style.space(4)
+                    hoverEnabled: true
+                    background: null
+                    contentItem: Text {
+                      textFormat: Text.PlainText
+                      text: strings.t("panel.viewAll")
+                      color: Commons.Color.accent
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      font.bold: true
+                    }
+                    onClicked: root.page = "notifications"
+                  }
+                }
+
+                ListView {
+                  id: homeNotifications
+                  Layout.fillWidth: true
+                  Layout.fillHeight: true
+                  clip: true
+                  spacing: Style.space(8)
+                  boundsBehavior: Flickable.StopAtBounds
+                  model: root.notificationRows.slice(0, 12)
+                  ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                  delegate: NotificationCard {
+                    required property var modelData
+                    width: ListView.view.width
+                    row: modelData
+                    fill: root.cardFill
+                    maxLines: 2
+                  }
+
+                  Text {
+                    anchors.centerIn: parent
+                    width: parent.width - Style.space(24)
+                    visible: root.notificationRows.length === 0
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: strings.t(root.notificationHistoryAvailable
+                      ? "notifications.empty" : "error.notificationHistory")
+                    color: root.notificationHistoryAvailable
+                      ? Commons.Color.foreground : Commons.Color.urgent
+                    opacity: root.notificationHistoryAvailable ? 0.6 : 1
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+                }
+
                 Rectangle {
                   Layout.fillWidth: true
                   implicitHeight: batteryContent.implicitHeight + Style.space(24)
@@ -1615,71 +1691,6 @@ Ui.Panel {
                       font.pixelSize: Style.font.subtitle
                       font.bold: true
                     }
-                  }
-                }
-
-                RowLayout {
-                  Layout.fillWidth: true
-                  Layout.topMargin: Style.space(4)
-
-                  Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: strings.t("page.notifications")
-                    color: Commons.Color.foreground
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.body
-                    font.bold: true
-                  }
-
-                  Button {
-                    padding: Style.space(4)
-                    hoverEnabled: true
-                    background: null
-                    contentItem: Text {
-                      textFormat: Text.PlainText
-                      text: strings.t("panel.viewAll")
-                      color: Commons.Color.accent
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.bodySmall
-                      font.bold: true
-                    }
-                    onClicked: root.page = "notifications"
-                  }
-                }
-
-                ListView {
-                  id: homeNotifications
-                  Layout.fillWidth: true
-                  Layout.fillHeight: true
-                  clip: true
-                  spacing: Style.space(8)
-                  boundsBehavior: Flickable.StopAtBounds
-                  model: root.notificationRows.slice(0, 12)
-                  ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                  delegate: NotificationCard {
-                    required property var modelData
-                    width: ListView.view.width
-                    row: modelData
-                    fill: root.cardFill
-                    maxLines: 2
-                  }
-
-                  Text {
-                    anchors.centerIn: parent
-                    width: parent.width - Style.space(24)
-                    visible: root.notificationRows.length === 0
-                    horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: strings.t(root.notificationHistoryAvailable
-                      ? "notifications.empty" : "error.notificationHistory")
-                    color: root.notificationHistoryAvailable
-                      ? Commons.Color.foreground : Commons.Color.urgent
-                    opacity: root.notificationHistoryAvailable ? 0.6 : 1
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WordWrap
                   }
                 }
 
