@@ -119,3 +119,52 @@ function parseAdbDevices(raw) {
   }
   return rows
 }
+
+// Peers KDE Connect is currently talking to, read from `ss -tnpH` output.
+function parseKdeConnectPeers(raw) {
+  var text = String(raw || "")
+  if (text.length > 65536) return []
+  var peers = []
+  var lines = text.split("\n")
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].indexOf("kdeconnectd") < 0) continue
+    var match = /(\d{1,3}(?:\.\d{1,3}){3})\]?:\d+\s+users:/.exec(lines[i])
+    if (!match) continue
+    var ip = match[1]
+    var octets = ip.split(".")
+    var valid = octets.every(function(part) { return Number(part) <= 255 })
+    if (!valid || octets[0] === "127" || peers.indexOf(ip) >= 0) continue
+    peers.push(ip)
+    if (peers.length >= 8) break
+  }
+  return peers
+}
+
+// Wireless-debugging endpoints advertised over mDNS by `adb mdns services`.
+function parseAdbMdns(raw) {
+  var text = String(raw || "")
+  if (text.length > 32768) return []
+  var rows = []
+  var lines = text.split("\n")
+  for (var i = 0; i < lines.length && rows.length < 16; i++) {
+    var match = /_adb-tls-connect\._tcp\s+(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})\s*$/.exec(lines[i].trim())
+    if (match) rows.push({ ip: match[1], port: Number(match[2]) })
+  }
+  return rows
+}
+
+// Addresses worth trying with `adb connect`: advertised wireless-debugging
+// ports on known peers first, then the classic tcpip port.
+function wirelessAdbTargets(peers, mdnsRows) {
+  var targets = []
+  function add(target) { if (targets.indexOf(target) < 0) targets.push(target) }
+  for (var i = 0; i < mdnsRows.length; i++) {
+    if (peers.indexOf(mdnsRows[i].ip) >= 0) add(mdnsRows[i].ip + ":" + mdnsRows[i].port)
+  }
+  for (var j = 0; j < peers.length; j++) add(peers[j] + ":5555")
+  return targets
+}
+
+function adbConnectSucceeded(raw) {
+  return /^(already )?connected to /m.test(String(raw || ""))
+}

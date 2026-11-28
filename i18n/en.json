@@ -49,8 +49,8 @@
   "phone.discoveryFailed": "Could not search for phones.",
   "phone.pairingAppFailed": "Could not open KDE Connect.",
   "phone.mirror": "Mirror",
-  "phone.mirrorHelp": "Mirror an Android device authorized for ADB. USB debugging must be enabled and approved on the phone.",
-  "phone.mirrorNoDevices": "No authorized Android devices found. Connect a phone with USB debugging enabled, approve the prompt, then refresh.",
+  "phone.mirrorHelp": "Mirror over Wi‑Fi using the phone KDE Connect already sees. Enable Wireless debugging (Android 11+), or connect USB once and choose Set up Wi‑Fi.",
+  "phone.mirrorNoDevices": "No Android device connected over ADB yet.",
   "phone.mirrorUnavailable": "Could not check Android devices. Make sure ADB is installed.",
   "phone.mirrorFailed": "Could not start phone mirroring. Check that scrcpy is installed and the phone is authorized.",
   "phone.mirrorFailedWithDetail": "Phone mirroring failed: %1",
@@ -103,5 +103,11 @@
   "error.audioOutput": "Could not change the audio output.",
   "error.notificationHistory": "Could not read notification history.",
   "error.vpnStatus": "Could not read VPN connections.",
-  "error.vpnAction": "Could not change the VPN connection."
+  "error.vpnAction": "Could not change the VPN connection.",
+  "phone.mirrorWifi": "Mirror over Wi‑Fi",
+  "phone.mirrorSetupWifi": "Set up Wi‑Fi",
+  "phone.mirrorConnecting": "Looking for your phone on the network…",
+  "phone.mirrorNoPeers": "KDE Connect has no connected phone. Open KDE Connect on the phone and try again.",
+  "phone.mirrorWifiFailed": "Could not reach the phone over Wi‑Fi. Turn on Wireless debugging on the phone, or connect USB once and choose Set up Wi‑Fi.",
+  "phone.mirrorSetupFailed": "Could not switch the phone to Wi‑Fi debugging. Check the USB connection and approve the prompt."
 }

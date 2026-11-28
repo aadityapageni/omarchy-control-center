@@ -40,6 +40,11 @@ Ui.Panel {
   property bool phoneChecked: false
   property bool phoneToolAvailable: true
   property bool phoneMirrorDevicesChecked: false
+  property bool wifiMirrorBusy: false
+  property var wifiMirrorPeers: []
+  property var wifiMirrorTargets: []
+  property int wifiMirrorIndex: 0
+  property string pendingWifiSetupSerial: ""
   property bool notificationHistoryAvailable: true
   property var notificationRows: []
   property bool audioOutputMenuOpen: false
@@ -399,6 +404,50 @@ Ui.Panel {
     phoneMirrorProcess.running = true
   }
 
+  // Seamless entry point: reuse an already authorized device, otherwise
+  // find the phone on the network through KDE Connect and connect ADB to it.
+  function mirrorPhoneAuto() {
+    if (wifiMirrorBusy || phoneMirrorProcess.running) return
+    if (phoneMirrorDevices.length > 0) {
+      mirrorPhone(phoneMirrorDevices[0].serial)
+      return
+    }
+    startWifiMirror()
+  }
+
+  function startWifiMirror() {
+    if (wifiMirrorBusy) return
+    wifiMirrorBusy = true
+    phoneMirrorMessage = strings.t("phone.mirrorConnecting")
+    wifiMirrorPeers = []
+    wifiMirrorTargets = []
+    wifiMirrorIndex = 0
+    wifiPeersProcess.running = true
+  }
+
+  function finishWifiMirror(messageKey) {
+    wifiMirrorBusy = false
+    phoneMirrorMessage = messageKey === "" ? "" : strings.t(messageKey)
+  }
+
+  function connectNextWifiTarget() {
+    if (wifiMirrorIndex >= wifiMirrorTargets.length) {
+      finishWifiMirror("phone.mirrorWifiFailed")
+      return
+    }
+    wifiConnectProcess.command = ["timeout", "5", "adb", "connect", wifiMirrorTargets[wifiMirrorIndex]]
+    wifiConnectProcess.running = true
+  }
+
+  function setupWifiMirror(serial) {
+    if (wifiMirrorBusy || !/^[A-Za-z0-9._:-]{1,128}$/.test(serial)) return
+    wifiMirrorBusy = true
+    pendingWifiSetupSerial = serial
+    phoneMirrorMessage = strings.t("phone.mirrorConnecting")
+    wifiTcpipProcess.command = ["adb", "-s", serial, "tcpip", "5555"]
+    wifiTcpipProcess.running = true
+  }
+
   function batteryRemainingLabel() {
     if (!systemBatteryDischarging) return ""
     if (!systemBatteryTimeRemaining) return strings.t("battery.remainingUnknown")
@@ -714,6 +763,73 @@ Ui.Panel {
       root.phoneMirrorDevicesChecked = true
       root.phoneMirrorDevices = []
       root.phoneMirrorMessage = strings.t("phone.mirrorUnavailable")
+    }
+  }
+
+  Process {
+    id: wifiPeersProcess
+    command: ["ss", "-tnpH"]
+    stdout: StdioCollector { id: wifiPeersOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      root.wifiMirrorPeers = Model.parseKdeConnectPeers(wifiPeersOutput.text)
+      if (root.wifiMirrorPeers.length === 0) {
+        root.finishWifiMirror("phone.mirrorNoPeers")
+        return
+      }
+      wifiMdnsProcess.running = true
+    }
+    function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorWifiFailed") }
+  }
+
+  Process {
+    id: wifiMdnsProcess
+    command: ["timeout", "5", "adb", "mdns", "services"]
+    stdout: StdioCollector { id: wifiMdnsOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      root.wifiMirrorTargets = Model.wirelessAdbTargets(
+        root.wifiMirrorPeers, Model.parseAdbMdns(wifiMdnsOutput.text))
+      root.wifiMirrorIndex = 0
+      root.connectNextWifiTarget()
+    }
+    function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorUnavailable") }
+  }
+
+  Process {
+    id: wifiConnectProcess
+    stdout: StdioCollector { id: wifiConnectOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      if (Model.adbConnectSucceeded(wifiConnectOutput.text)) {
+        var target = root.wifiMirrorTargets[root.wifiMirrorIndex]
+        root.finishWifiMirror("")
+        root.mirrorPhone(target)
+        root.refreshPhoneMirrors()
+        return
+      }
+      root.wifiMirrorIndex += 1
+      root.connectNextWifiTarget()
+    }
+    function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorUnavailable") }
+  }
+
+  Process {
+    id: wifiTcpipProcess
+    onExited: function(exitCode) {
+      if (exitCode !== 0) {
+        root.finishWifiMirror("phone.mirrorSetupFailed")
+        return
+      }
+      wifiSetupDelay.restart()
+    }
+    function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorUnavailable") }
+  }
+
+  // adbd restarts in TCP mode after `adb tcpip`, so give it a moment.
+  Timer {
+    id: wifiSetupDelay
+    interval: 1500
+    onTriggered: {
+      root.wifiMirrorBusy = false
+      root.startWifiMirror()
     }
   }
 
@@ -1283,9 +1399,10 @@ Ui.Panel {
 
                           Ui.Button {
                             text: strings.t("phone.mirror")
+                            enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
                             onClicked: {
                               root.page = "phone"
-                              root.refreshPhoneMirrors()
+                              root.mirrorPhoneAuto()
                             }
                           }
 
@@ -1587,6 +1704,13 @@ Ui.Panel {
                         wrapMode: Text.WordWrap
                       }
 
+                      Ui.Button {
+                        Layout.fillWidth: true
+                        text: strings.t("phone.mirrorWifi")
+                        enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
+                        onClicked: root.startWifiMirror()
+                      }
+
                       Repeater {
                         model: root.phoneMirrorDevices
                         delegate: RowLayout {
@@ -1601,6 +1725,13 @@ Ui.Panel {
                             font.family: Style.font.family
                             font.pixelSize: Style.font.body
                             elide: Text.ElideRight
+                          }
+
+                          Ui.Button {
+                            visible: modelData.serial.indexOf(":") < 0
+                            text: strings.t("phone.mirrorSetupWifi")
+                            enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
+                            onClicked: root.setupWifiMirror(modelData.serial)
                           }
 
                           Ui.Button {

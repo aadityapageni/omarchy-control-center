@@ -67,4 +67,26 @@ TestCase {
     compare(rows[0].serial, "serial-1")
     compare(rows[0].name, "Pixel 8")
   }
+
+  function test_wireless_targets_come_from_kde_connect_peers() {
+    var peers = Model.parseKdeConnectPeers(
+      "ESTAB 0 0 [::ffff:192.168.1.73]:1716 [::ffff:192.168.1.183]:47742 users:((\"kdeconnectd\",pid=1,fd=4))\n"
+      + "ESTAB 0 0 192.168.1.73:44162 192.168.1.64:1716 users:((\"kdeconnectd\",pid=1,fd=5))\n"
+      + "ESTAB 0 0 192.168.1.73:1 192.168.1.9:2 users:((\"firefox\",pid=2,fd=6))\n"
+      + "ESTAB 0 0 192.168.1.73:3 192.168.1.64:4 users:((\"kdeconnectd\",pid=1,fd=7))\n")
+    compare(peers, ["192.168.1.183", "192.168.1.64"])
+    var mdns = Model.parseAdbMdns(
+      "List of discovered mdns services\nadb-X\t_adb-tls-connect._tcp\t192.168.1.64:37123\n"
+      + "adb-Y\t_adb-tls-connect._tcp\t192.168.1.200:40000\n")
+    compare(mdns.length, 2)
+    compare(Model.wirelessAdbTargets(peers, mdns), [
+      "192.168.1.64:37123", "192.168.1.183:5555", "192.168.1.64:5555"
+    ])
+  }
+
+  function test_adb_connect_output_is_classified() {
+    verify(Model.adbConnectSucceeded("connected to 192.168.1.64:5555\n"))
+    verify(Model.adbConnectSucceeded("already connected to 192.168.1.64:5555"))
+    verify(!Model.adbConnectSucceeded("failed to connect to '192.168.1.64:5555'"))
+  }
 }
