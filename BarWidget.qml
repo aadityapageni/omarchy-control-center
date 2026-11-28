@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Ui
-import qs.Commons as Commons
+import qs.Commons
 
 BarWidget {
   id: root
@@ -52,7 +52,7 @@ BarWidget {
     }
   }
 
-  Commons.ShellIpc {
+  ShellIpc {
     target: "io.github.aadityapageni.control-center"
 
     function open() { root.open() }
@@ -62,7 +62,7 @@ BarWidget {
     function toggle() { root.toggle() }
   }
 
-  Commons.Translations {
+  Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
   }
