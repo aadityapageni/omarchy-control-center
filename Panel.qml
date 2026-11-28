@@ -334,6 +334,8 @@ Ui.Panel {
           app: String(entry.app || "").slice(0, 100),
           summary: String(entry.summary || "").slice(0, 180),
           body: String(entry.body || "").slice(0, 320),
+          appIcon: String(entry.appIcon || "").slice(0, 200),
+          glyph: String(entry.glyph || "").slice(0, 4),
           closed_ts: entry.closed_ts
         })
       }
@@ -1538,6 +1540,84 @@ Ui.Panel {
                   }
                 }
 
+                Rectangle {
+                  Layout.fillWidth: true
+                  implicitHeight: batteryContent.implicitHeight + Style.space(24)
+                  radius: Style.cornerRadius
+                  color: root.cardFill
+                  border.width: root.cardBorderWidth
+                  border.color: root.cardBorder
+
+                  RowLayout {
+                    id: batteryContent
+                    anchors.fill: parent
+                    anchors.margins: Style.space(12)
+                    spacing: Style.space(10)
+
+                    Rectangle {
+                      Layout.preferredWidth: Style.space(36)
+                      Layout.preferredHeight: Style.space(36)
+                      radius: width / 2
+                      color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
+                                     Commons.Color.foreground.b, 0.1)
+
+                      Text {
+                        anchors.centerIn: parent
+                        textFormat: Text.PlainText
+                        text: root.systemBatteryCharging ? "\uf0e7"
+                          : root.systemBatteryPercent > 85 ? "\uf240"
+                          : root.systemBatteryPercent > 60 ? "\uf241"
+                          : root.systemBatteryPercent > 35 ? "\uf242"
+                          : root.systemBatteryPercent > 10 ? "\uf243" : "\uf244"
+                        color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
+                          ? Commons.Color.urgent : Commons.Color.accent
+                        font.family: "CaskaydiaMono Nerd Font"
+                        font.pixelSize: Style.space(18)
+                      }
+                    }
+
+                    ColumnLayout {
+                      Layout.fillWidth: true
+                      spacing: Style.space(2)
+
+                      Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: strings.t("battery.laptop")
+                        color: Commons.Color.foreground
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.body
+                        font.bold: true
+                      }
+
+                      Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: root.batteryStatusLabel()
+                        color: root.systemBatteryDischarging
+                          ? Commons.Color.foreground : Commons.Color.accent
+                        opacity: root.systemBatteryDischarging ? 0.7 : 1
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
+                        wrapMode: Text.WordWrap
+                      }
+                    }
+
+                    Text {
+                      textFormat: Text.PlainText
+                      text: root.systemBatteryAvailable
+                        ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
+                        : strings.t("battery.unavailable")
+                      color: root.systemBatteryAvailable
+                        ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
+                        : Commons.Color.muted
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.subtitle
+                      font.bold: true
+                    }
+                  }
+                }
+
                 RowLayout {
                   Layout.fillWidth: true
                   Layout.topMargin: Style.space(4)
@@ -1578,57 +1658,12 @@ Ui.Panel {
                   model: root.notificationRows.slice(0, 12)
                   ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                  delegate: Rectangle {
+                  delegate: NotificationCard {
                     required property var modelData
                     width: ListView.view.width
-                    implicitHeight: notificationContent.implicitHeight + Style.space(24)
-                    radius: Math.max(Style.cornerRadius, Style.space(12))
-                    color: root.cardFill
-
-                    ColumnLayout {
-                      id: notificationContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(3)
-
-                      Text {
-                        Layout.fillWidth: true
-                        visible: modelData.app !== ""
-                        textFormat: Text.PlainText
-                        text: modelData.app
-                        color: Commons.Color.accent
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.bodySmall
-                        elide: Text.ElideRight
-                      }
-
-                      Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: modelData.summary
-                        color: Commons.Color.foreground
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.body
-                        font.bold: true
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                      }
-
-                      Text {
-                        Layout.fillWidth: true
-                        visible: modelData.body !== ""
-                        textFormat: Text.PlainText
-                        text: modelData.body
-                        color: Commons.Color.foreground
-                        opacity: 0.7
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.bodySmall
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                      }
-                    }
+                    row: modelData
+                    fill: root.cardFill
+                    maxLines: 2
                   }
 
                   Text {
@@ -2125,54 +2160,11 @@ Ui.Panel {
 
                   Repeater {
                     model: root.notificationRows
-                    delegate: Rectangle {
+                    delegate: NotificationCard {
                       required property var modelData
                       Layout.fillWidth: true
-                      implicitHeight: notificationCard.implicitHeight + Style.space(24)
-                      radius: Style.cornerRadius
-                      color: root.cardFill
-                      border.width: root.cardBorderWidth
-                      border.color: root.cardBorder
-
-                      ColumnLayout {
-                        id: notificationCard
-                        anchors.fill: parent
-                        anchors.margins: Style.space(12)
-                        spacing: Style.space(5)
-
-                        Text {
-                          Layout.fillWidth: true
-                          visible: modelData.app !== ""
-                          textFormat: Text.PlainText
-                          text: modelData.app
-                          color: Commons.Color.muted
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.bodySmall
-                          elide: Text.ElideRight
-                        }
-
-                        Text {
-                          Layout.fillWidth: true
-                          textFormat: Text.PlainText
-                          text: modelData.summary
-                          color: Commons.Color.foreground
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.body
-                          font.bold: true
-                          wrapMode: Text.WordWrap
-                        }
-
-                        Text {
-                          Layout.fillWidth: true
-                          visible: modelData.body !== ""
-                          textFormat: Text.PlainText
-                          text: modelData.body
-                          color: Commons.Color.muted
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.bodySmall
-                          wrapMode: Text.WordWrap
-                        }
-                      }
+                      row: modelData
+                      fill: root.cardFill
                     }
                   }
 
@@ -2536,85 +2528,6 @@ Ui.Panel {
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
                   }
-                }
-              }
-            }
-
-            Rectangle {
-              visible: root.page === "home"
-              Layout.fillWidth: true
-              implicitHeight: batteryContent.implicitHeight + Style.space(24)
-              radius: Style.cornerRadius
-              color: root.cardFill
-              border.width: root.cardBorderWidth
-              border.color: root.cardBorder
-
-              RowLayout {
-                id: batteryContent
-                anchors.fill: parent
-                anchors.margins: Style.space(12)
-                spacing: Style.space(10)
-
-                Rectangle {
-                  Layout.preferredWidth: Style.space(36)
-                  Layout.preferredHeight: Style.space(36)
-                  radius: width / 2
-                  color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
-                                 Commons.Color.foreground.b, 0.1)
-
-                  Text {
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: root.systemBatteryCharging ? "\uf0e7"
-                      : root.systemBatteryPercent > 85 ? "\uf240"
-                      : root.systemBatteryPercent > 60 ? "\uf241"
-                      : root.systemBatteryPercent > 35 ? "\uf242"
-                      : root.systemBatteryPercent > 10 ? "\uf243" : "\uf244"
-                    color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
-                      ? Commons.Color.urgent : Commons.Color.accent
-                    font.family: "CaskaydiaMono Nerd Font"
-                    font.pixelSize: Style.space(18)
-                  }
-                }
-
-                ColumnLayout {
-                  Layout.fillWidth: true
-                  spacing: Style.space(2)
-
-                  Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: strings.t("battery.laptop")
-                    color: Commons.Color.foreground
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.body
-                    font.bold: true
-                  }
-
-                  Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: root.batteryStatusLabel()
-                    color: root.systemBatteryDischarging
-                      ? Commons.Color.foreground : Commons.Color.accent
-                    opacity: root.systemBatteryDischarging ? 0.7 : 1
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WordWrap
-                  }
-                }
-
-                Text {
-                  textFormat: Text.PlainText
-                  text: root.systemBatteryAvailable
-                    ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
-                    : strings.t("battery.unavailable")
-                  color: root.systemBatteryAvailable
-                    ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
-                    : Commons.Color.muted
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.subtitle
-                  font.bold: true
                 }
               }
             }
