@@ -60,6 +60,7 @@ Ui.Panel {
   property var notificationRows: []
   property var activeAudioStreams: []
   property bool audioStreamsUnavailable: false
+  property string audioStreamActionError: ""
   property bool audioOutputMenuOpen: false
   property bool sliderDragging: false
   property var selectedWifiNetwork: null
@@ -604,6 +605,14 @@ Ui.Panel {
       tailscaleStatusProcess.running = true
   }
 
+  function setStreamMuted(id, muted) {
+    var command = Model.streamMuteCommand(id, muted)
+    if (command === null || audioStreamMuteProcess.running) return
+    audioStreamActionError = ""
+    audioStreamMuteProcess.command = command
+    audioStreamMuteProcess.running = true
+  }
+
   function toggleTailscale() {
     var command = Model.tailscaleCommand(tailscaleState)
     if (tailscaleActionProcess.running || command === null) return
@@ -762,7 +771,7 @@ Ui.Panel {
     command: ["timeout", "3", "pactl", "-f", "json", "list", "sink-inputs"]
     stdout: StdioCollector { id: audioStreamsOutput; waitForEnd: true }
     onExited: function(exitCode) {
-      var rows = exitCode === 0 ? Model.activeAudioStreams(audioStreamsOutput.text) : null
+      var rows = exitCode === 0 ? Model.audioStreams(audioStreamsOutput.text) : null
       root.audioStreamsUnavailable = rows === null
       var next = rows === null ? [] : rows
       if (JSON.stringify(root.activeAudioStreams) !== JSON.stringify(next))
@@ -771,6 +780,20 @@ Ui.Panel {
     function onErrorOccurred(error) {
       root.audioStreamsUnavailable = true
       root.activeAudioStreams = []
+    }
+  }
+
+  Process {
+    id: audioStreamMuteProcess
+    stderr: StdioCollector { id: audioStreamMuteError; waitForEnd: true }
+    onExited: function(exitCode) {
+      if (exitCode !== 0)
+        root.audioStreamActionError = String(audioStreamMuteError.text || "").trim().slice(0, 220)
+          || strings.t("media.muteFailed")
+      if (!audioStreamsProcess.running) audioStreamsProcess.running = true
+    }
+    function onErrorOccurred(error) {
+      root.audioStreamActionError = strings.t("media.muteFailed")
     }
   }
 
@@ -1670,8 +1693,11 @@ Ui.Panel {
                   streams: root.activeAudioStreams
                   strings: strings
                   streamsUnavailable: root.audioStreamsUnavailable
+                  streamActionError: root.audioStreamActionError
+                  streamMuteBusy: audioStreamMuteProcess.running
+                  onStreamMuteRequested: function(id, muted) { root.setStreamMuted(id, muted) }
                   cardFill: root.cardFill
-                  maxHeight: Math.max(0, drawer.height * 0.3)
+                  maxHeight: Math.max(0, drawer.height * 0.4)
                 }
 
                 RowLayout {

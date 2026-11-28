@@ -32,9 +32,13 @@ function cpuPercent(previous, current) {
 
 function parseFreeSpace(raw) {
   var lines = String(raw || "").trim().split(/\n/)
-  if (lines.length !== 3 || !/^\s*\d+\s*$/.test(lines[1]) || !/^\s*\d+\s*$/.test(lines[2]))
-    return null
-  return { root: Number(lines[1]), home: Number(lines[2]) }
+  if (lines.length !== 3) return null
+  function percent(line) {
+    var match = /^\s*(\d+)\s+(-?\d+)\s*$/.exec(line)
+    if (!match || Number(match[1]) <= 0) return null
+    return Math.round(Math.max(0, Math.min(1, Number(match[2]) / Number(match[1]))) * 100)
+  }
+  return { root: percent(lines[1]), home: percent(lines[2]) }
 }
 
 function packageTemperature(raw) {

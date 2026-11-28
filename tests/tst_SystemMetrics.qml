@@ -19,10 +19,15 @@ TestCase {
   }
 
   function test_disk_availability() {
-    compare(Metrics.parseFreeSpace("    Avail\n 1048576\n 2097152\n"),
-            { root: 1048576, home: 2097152 })
-    compare(Metrics.parseFreeSpace("Avail\n12\n"), null)
-    compare(Metrics.parseFreeSpace("Avail\nunavailable\n23\n"), null)
+    compare(Metrics.parseFreeSpace("1K-blocks Avail\n 1000 580\n 2000 1500\n"),
+            { root: 58, home: 75 })
+    compare(Metrics.parseFreeSpace("1K-blocks Avail\n 100 0\n 0 0\n"),
+            { root: 0, home: null })
+    compare(Metrics.parseFreeSpace("1K-blocks Avail\n 100 -5\n 100 150\n"),
+            { root: 0, home: 100 })
+    compare(Metrics.parseFreeSpace("header\n100 20\n"), null)
+    compare(Metrics.parseFreeSpace("header\nunavailable\n100 23\n"),
+            { root: null, home: 23 })
   }
 
   function test_package_temperature_ignores_other_sensors() {

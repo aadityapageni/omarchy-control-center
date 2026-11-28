@@ -33,18 +33,23 @@ TestCase {
     compare(Model.tailscaleCommand("Starting"), null)
   }
 
-  function test_active_audio_streams() {
+  function test_audio_streams_and_mute() {
     var json = JSON.stringify([
-      { corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },
-      { corked: true, properties: { "application.name": "Zen", "media.name": "Paused" } },
-      { corked: false, properties: { "application.name": "Zen", "media.name": "Second video" } }
+      { index: 1, mute: false, corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },
+      { index: 2, mute: true, corked: true, properties: { "application.name": "Zen", "media.name": "Paused" } },
+      { index: 3, mute: false, corked: false, properties: { "application.name": "Zen", "media.name": "Second video" } }
     ])
-    compare(Model.activeAudioStreams(json), [
-      { application: "Zen", title: "First video" },
-      { application: "Zen", title: "Second video" }
+    compare(Model.audioStreams(json), [
+      { id: 1, muted: false, playing: true, application: "Zen", title: "First video" },
+      { id: 3, muted: false, playing: true, application: "Zen", title: "Second video" },
+      { id: 2, muted: true, playing: false, application: "Zen", title: "Paused" }
     ])
-    compare(Model.activeAudioStreams("invalid"), null)
-    compare(Model.activeAudioStreams("{}"), null)
+    compare(Model.audioStreams("invalid"), null)
+    compare(Model.audioStreams("{}"), null)
+    compare(Model.streamMuteCommand(42, true), ["timeout", "3", "pactl", "set-sink-input-mute", "42", "1"])
+    compare(Model.streamMuteCommand(42, false), ["timeout", "3", "pactl", "set-sink-input-mute", "42", "0"])
+    compare(Model.streamMuteCommand(-1, true), null)
+    compare(Model.streamMuteCommand("42", true), null)
   }
 
   function test_media_vlc_alias_does_not_duplicate_instances() {

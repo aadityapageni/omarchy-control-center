@@ -11,15 +11,23 @@ ScrollView {
   property var streams: []
   property var strings
   property bool streamsUnavailable: false
+  property string streamActionError: ""
+  property bool streamMuteBusy: false
   property color cardFill: "transparent"
   property real maxHeight: 300
 
+  signal streamMuteRequested(int id, bool muted)
+
   visible: repeater.count > 0 || streamRepeater.count > 0 || streamsUnavailable
+    || streamActionError !== ""
   implicitHeight: Math.min(cards.implicitHeight, Math.max(0, maxHeight))
   contentWidth: availableWidth
   contentHeight: cards.implicitHeight
   clip: true
-  ScrollBar.vertical.policy: ScrollBar.AsNeeded
+  ScrollBar.vertical: ScrollBar {
+    policy: ScrollBar.AsNeeded
+    active: true
+  }
   ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
   ColumnLayout {
@@ -101,6 +109,25 @@ ScrollView {
               maximumLineCount: 2
               elide: Text.ElideRight
             }
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              text: root.strings ? root.strings.t(modelData.playing
+                ? "media.playing" : "media.paused") : ""
+              color: Commons.Color.foreground
+              opacity: 0.7
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+            }
+          }
+
+          IconButton {
+            objectName: "streamMuteButton"
+            glyph: modelData.muted ? "\uf6a9" : "\uf028"
+            enabled: !root.streamMuteBusy
+            Accessible.name: root.strings ? root.strings.t(modelData.muted
+              ? "audio.unmute" : "audio.mute") + ": " + modelData.title : modelData.title
+            onClicked: root.streamMuteRequested(modelData.id, !modelData.muted)
           }
         }
       }
@@ -111,6 +138,17 @@ ScrollView {
       visible: root.streamsUnavailable
       textFormat: Text.PlainText
       text: root.strings ? root.strings.t("media.streamsUnavailable") : ""
+      color: Commons.Color.urgent
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+      wrapMode: Text.WordWrap
+    }
+
+    Text {
+      Layout.fillWidth: true
+      visible: root.streamActionError !== ""
+      textFormat: Text.PlainText
+      text: root.streamActionError
       color: Commons.Color.urgent
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall

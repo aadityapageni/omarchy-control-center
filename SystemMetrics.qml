@@ -23,11 +23,6 @@ Item {
     return value === null ? "—" : Commons.I18n.formatNumber(value) + suffix
   }
 
-  function freeSpace(value) {
-    return value === null || value === undefined ? "—"
-      : Commons.I18n.formatNumber(value / 1048576, 1) + " GiB"
-  }
-
   function refresh() {
     if (!cpuProcess.running) cpuProcess.running = true
     if (!diskProcess.running) diskProcess.running = true
@@ -66,7 +61,7 @@ Item {
 
   Process {
     id: diskProcess
-    command: ["df", "-k", "--output=avail", "--", "/", "/home"]
+    command: ["df", "-k", "--output=size,avail", "--", "/", "/home"]
     stdout: StdioCollector { id: diskOutput; waitForEnd: true }
     onExited: function(exitCode) {
       root.disk = exitCode === 0 ? Metrics.parseFreeSpace(diskOutput.text) : null
@@ -95,8 +90,8 @@ Item {
         { icon: "\uf2db", label: root.strings.t("metrics.cpu"), value: root.number(root.cpu, "%") },
         { icon: "\uf2c9", label: root.strings.t("metrics.temperature"), value: root.number(root.temperature, "°C") },
         { icon: "\uf538", label: root.strings.t("metrics.memory"), value: root.number(root.memory, "%") },
-        { icon: "\uf0a0", label: root.strings.t("metrics.root"), value: root.freeSpace(root.disk ? root.disk.root : null) },
-        { icon: "\uf015", label: root.strings.t("metrics.home"), value: root.freeSpace(root.disk ? root.disk.home : null) }
+        { icon: "\uf0a0", label: root.strings.t("metrics.root"), value: root.number(root.disk ? root.disk.root : null, "%") },
+        { icon: "\uf015", label: root.strings.t("metrics.home"), value: root.number(root.disk ? root.disk.home : null, "%") }
       ]
 
       ColumnLayout {

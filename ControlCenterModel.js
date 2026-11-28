@@ -39,7 +39,7 @@ function tailscaleCommand(state) {
   return null
 }
 
-function activeAudioStreams(raw) {
+function audioStreams(raw) {
   var streams
   try {
     streams = JSON.parse(raw)
@@ -50,15 +50,28 @@ function activeAudioStreams(raw) {
   var rows = []
   for (var i = 0; i < streams.length; i++) {
     var stream = streams[i]
-    if (!stream || stream.corked !== false || !stream.properties) continue
+    if (!stream || typeof stream.corked !== "boolean" || !stream.properties
+        || typeof stream.index !== "number" || !isFinite(stream.index)
+        || stream.index < 0 || Math.floor(stream.index) !== stream.index
+        || typeof stream.mute !== "boolean") continue
     var title = String(stream.properties["media.name"] || "").trim().slice(0, 512)
     if (!title) continue
     rows.push({
       title: title,
-      application: String(stream.properties["application.name"] || "").trim().slice(0, 128)
+      application: String(stream.properties["application.name"] || "").trim().slice(0, 128),
+      id: stream.index,
+      muted: stream.mute,
+      playing: !stream.corked
     })
   }
+  rows.sort(function(a, b) { return Number(b.playing) - Number(a.playing) })
   return rows
+}
+
+function streamMuteCommand(id, muted) {
+  if (typeof id !== "number" || !isFinite(id) || id < 0 || Math.floor(id) !== id
+      || typeof muted !== "boolean") return null
+  return ["timeout", "3", "pactl", "set-sink-input-mute", String(id), muted ? "1" : "0"]
 }
 
 function clampPercent(value) {

@@ -18,6 +18,8 @@ TestCase {
     }
   }
 
+  SignalSpy { id: muteSpy; signalName: "streamMuteRequested" }
+
   function visibleCards(cards) {
     return Array.prototype.filter.call(cards.visibleChildren, function(child) {
       return child.player !== undefined
@@ -63,8 +65,8 @@ TestCase {
     var view = createTemporaryObject(playersComponent, this)
     view.strings = { t: function(key) { return key } }
     view.streams = [
-      { application: "Zen", title: "Video one" },
-      { application: "Zen", title: "Video two" }
+      { id: 1, muted: false, playing: true, application: "Zen", title: "Video one" },
+      { id: 2, muted: true, playing: false, application: "Zen", title: "Video two" }
     ]
     tryVerify(function() { return view.visible && view.contentHeight > 0 })
     var cards = findChild(view, "mediaCards")
@@ -73,5 +75,15 @@ TestCase {
         return child.modelData !== undefined
       }).length === 2
     })
+    muteSpy.target = view
+    var rows = cards.visibleChildren.filter(function(child) { return child.modelData !== undefined })
+    mouseClick(findChild(rows[0], "streamMuteButton"))
+    compare(muteSpy.count, 1)
+    compare(muteSpy.signalArguments[0][0], 1)
+    compare(muteSpy.signalArguments[0][1], true)
+    mouseClick(findChild(rows[1], "streamMuteButton"))
+    compare(muteSpy.count, 2)
+    compare(muteSpy.signalArguments[1][0], 2)
+    compare(muteSpy.signalArguments[1][1], false)
   }
 }

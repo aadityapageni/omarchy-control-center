@@ -48,10 +48,10 @@ remains in the bar layout, remove only that entry from `shell.json`.
 - Audio controls adjust volume, mute state, and the selected output device.
 - Media controls show each player exposed over MPRIS, with artwork and
   playback controls. The media area scrolls when several players are present.
-  Active audio streams are also listed individually using `pactl`, even when
-  a browser exposes multiple tabs as one MPRIS player. Stream rows cannot
-  supply separate artwork or playback controls; muted or silent videos without
-  an active audio stream cannot be discovered this way.
+  Audio streams are also listed individually using `pactl`, with a mute button
+  for each stream, even when a browser exposes multiple tabs as one MPRIS
+  player. Stream rows cannot supply separate artwork or playback controls;
+  videos without an audio stream cannot be discovered this way.
 - VPN and WireGuard profiles discovered by NetworkManager can be connected or
   disconnected from a popup; available types depend on installed NetworkManager
   plugins. The adjacent Tailscale tile connects or disconnects Tailscale without
@@ -65,8 +65,8 @@ remains in the bar layout, remove only that entry from `shell.json`.
 - Laptop battery status is shown at the bottom through UPower. While
   discharging, the panel displays UPower's remaining-time estimate when
   available; it does not invent an estimate when the service has none.
-- The footer shows CPU and RAM usage, CPU package temperature, and free space
-  for `/` and `/home`. Temperature uses `sensors` (lm_sensors); unavailable
+- The footer shows CPU and RAM usage, CPU package temperature, and free-space
+  percentages for `/` and `/home`. Temperature uses `sensors` (lm_sensors); unavailable
   readings are shown as a dash.
 - Recent notifications are read from Omarchy's local notification history and
   rendered as plain text; “View all” opens the full history in the drawer.
