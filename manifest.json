@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "aadityapageni",
   "license": "MIT",
-  "description": "Quick access to common Omarchy system controls",
+  "description": "A right-side drawer for Omarchy settings, devices, and notifications",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Control Center",
-    "description": "Quick access to common Omarchy system controls",
+    "description": "A right-side drawer for Omarchy settings, devices, and notifications",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right"

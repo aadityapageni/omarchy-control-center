@@ -1,10 +1,11 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import qs.Commons as Commons
 import qs.Commons
+import qs.Ui
 
-Button {
+Controls.Button {
   id: root
 
   property string title: ""
@@ -12,30 +13,37 @@ Button {
   property string symbol: ""
   property bool active: false
 
-  implicitWidth: Style.space(158)
-  implicitHeight: Style.space(78)
-  padding: Style.space(12)
+  implicitWidth: Style.space(120)
+  implicitHeight: Style.space(72)
+  padding: Style.space(9)
   hoverEnabled: true
 
-  background: Rectangle {
-    color: root.active
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
-      : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.055)
-    radius: Style.space(10)
-    border.width: Style.space(1)
-    border.color: root.active
-      ? Commons.Color.accent
-      : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.12)
+  background: BorderSurface {
+    color: root.down
+      ? Style.pressedFillFor(Commons.Color.foreground, Commons.Color.accent)
+      : root.active
+        ? Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)
+        : root.hovered
+          ? Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent)
+          : Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
+    radius: Style.cornerRadius
+    borderSpec: Border.controlSpec(
+      root.active ? "selected" : (root.hovered ? "hover-cursor" : "normal"),
+      Commons.Color.foreground,
+      Commons.Color.accent
+    )
   }
 
   contentItem: RowLayout {
-    spacing: Style.space(10)
+    spacing: Style.space(7)
 
     Text {
       Layout.alignment: Qt.AlignVCenter
       textFormat: Text.PlainText
       text: root.symbol
-      color: root.active ? Commons.Color.accent : Commons.Color.foreground
+      color: root.active ? Commons.Color.accent
+        : (root.enabled ? Commons.Color.foreground : Commons.Color.muted)
+      font.family: Style.font.family
       font.pixelSize: Style.font.title
     }
 
@@ -47,7 +55,7 @@ Button {
         Layout.fillWidth: true
         textFormat: Text.PlainText
         text: root.title
-        color: Commons.Color.foreground
+        color: root.enabled ? Commons.Color.foreground : Commons.Color.muted
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         font.bold: true

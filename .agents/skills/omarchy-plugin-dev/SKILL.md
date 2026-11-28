@@ -43,7 +43,7 @@ Run `omarchy plugin validate .` after manifest changes and lint changed QML
 with the installed shell imports, for example:
 
 ```sh
-qmllint -I "$OMARCHY_PATH/shell" BarWidget.qml Panel.qml QuickTile.qml
+qmllint -I "$OMARCHY_PATH/shell" BarWidget.qml Panel.qml QuickTile.qml MonitorBrightnessRow.qml
 ```
 
 Update the README when controls or install steps change. Commit plugin changes
