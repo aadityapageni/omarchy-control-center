@@ -86,4 +86,28 @@ TestCase {
     compare(muteSpy.signalArguments[1][0], 2)
     compare(muteSpy.signalArguments[1][1], false)
   }
+
+  function test_player_mute_targets_matching_stream() {
+    var view = createTemporaryObject(playersComponent, this)
+    view.strings = { t: function(key) { return key } }
+    view.players = [{ identity: "Mozilla Zen", trackTitle: "Example video",
+      canGoPrevious: false, canTogglePlaying: false, canGoNext: false }]
+    view.streams = [{ id: 7, muted: false, playing: true,
+      application: "Zen", title: "Example video - YouTube" }]
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() { return visibleCards(cards).length === 1 })
+    var button = findChild(visibleCards(cards)[0], "playerMuteButton")
+    tryCompare(button, "enabled", true)
+    muteSpy.clear()
+    muteSpy.target = view
+    verify(button.visible)
+    verify(button.width > 0 && button.height > 0)
+    wait(50)
+    mouseClick(button)
+    compare(muteSpy.count, 1)
+    compare(muteSpy.signalArguments[0][0], 7)
+    compare(muteSpy.signalArguments[0][1], true)
+    view.streams = []
+    tryCompare(button, "enabled", false)
+  }
 }

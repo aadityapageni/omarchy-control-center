@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
+import "ControlCenterModel.js" as Model
 
 ScrollView {
   id: root
@@ -45,6 +46,10 @@ ScrollView {
         Layout.fillWidth: true
         player: modelData
         baseFill: root.cardFill
+        stream: Model.streamForPlayer(modelData, root.streams)
+        strings: root.strings
+        streamMuteBusy: root.streamMuteBusy
+        onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
       }
     }
 
@@ -86,6 +91,7 @@ ScrollView {
 
           ColumnLayout {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             spacing: Style.space(2)
             Text {
               Layout.fillWidth: true
@@ -105,7 +111,7 @@ ScrollView {
               color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
-              wrapMode: Text.WordWrap
+              wrapMode: Text.Wrap
               maximumLineCount: 2
               elide: Text.ElideRight
             }

@@ -52,6 +52,16 @@ TestCase {
     compare(Model.streamMuteCommand("42", true), null)
   }
 
+  function test_player_mute_only_matches_an_unambiguous_stream() {
+    var player = { identity: "Mozilla zen", trackTitle: "Example video" }
+    var match = { id: 8, application: "Zen", title: "Example video - YouTube" }
+    var other = { id: 9, application: "Zen", title: "Different video" }
+    compare(Model.streamForPlayer(player, [match, other]), match)
+    compare(Model.streamForPlayer(player, [match, match]), null)
+    compare(Model.streamForPlayer(player, [{ application: "Other", title: "Example video" }]), null)
+    compare(Model.streamForPlayer({ identity: "Zen", trackTitle: "" }, [match]), null)
+  }
+
   function test_media_vlc_alias_does_not_duplicate_instances() {
     var alias = { dbusName: "org.mpris.MediaPlayer2.vlc" }
     var first = { dbusName: "org.mpris.MediaPlayer2.vlc.instance123" }

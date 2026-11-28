@@ -74,6 +74,24 @@ function streamMuteCommand(id, muted) {
   return ["timeout", "3", "pactl", "set-sink-input-mute", String(id), muted ? "1" : "0"]
 }
 
+function streamForPlayer(player, streams) {
+  if (!player) return null
+  var title = String(player.trackTitle || "").trim().toLowerCase()
+  var identity = String(player.identity || player.desktopEntry || "").trim().toLowerCase()
+  if (title.length < 4 || identity === "") return null
+  var match = null
+  for (var i = 0; streams && i < streams.length; i++) {
+    var stream = streams[i]
+    var app = String(stream.application || "").trim().toLowerCase()
+    var name = String(stream.title || "").trim().toLowerCase()
+    if (app === "" || (identity.indexOf(app) < 0 && app.indexOf(identity) < 0)
+        || name.indexOf(title) < 0) continue
+    if (match) return null
+    match = stream
+  }
+  return match
+}
+
 function clampPercent(value) {
   if (value === null || value === undefined || String(value).trim() === "") return null
   var number = Number(value)

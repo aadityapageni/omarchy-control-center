@@ -10,6 +10,11 @@ Rectangle {
   property var player: null
   property color baseFill: "transparent"
   property color tint: Commons.Color.accent
+  property var stream: null
+  property var strings
+  property bool streamMuteBusy: false
+
+  signal streamMuteRequested(int id, bool muted)
 
   readonly property string title: player ? String(player.trackTitle || "") : ""
   readonly property string artist: player ? String(player.trackArtist || "") : ""
@@ -132,6 +137,7 @@ Rectangle {
 
     ColumnLayout {
       Layout.fillWidth: true
+      Layout.minimumWidth: 0
       spacing: Style.space(2)
 
       Text {
@@ -189,6 +195,16 @@ Rectangle {
           glyph: "\uf051"
           enabled: !!root.player && root.player.canGoNext
           onClicked: root.player.next()
+        }
+
+        IconButton {
+          objectName: "playerMuteButton"
+          glyph: root.stream && root.stream.muted ? "\uf6a9" : "\uf028"
+          enabled: !!root.stream && !root.streamMuteBusy
+          Accessible.name: root.strings ? root.strings.t(root.stream
+            ? (root.stream.muted ? "audio.unmute" : "audio.mute")
+            : "media.muteUnavailable") : ""
+          onClicked: root.streamMuteRequested(root.stream.id, !root.stream.muted)
         }
       }
     }

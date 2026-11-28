@@ -50,7 +50,8 @@ remains in the bar layout, remove only that entry from `shell.json`.
   playback controls. The media area scrolls when several players are present.
   Audio streams are also listed individually using `pactl`, with a mute button
   for each stream, even when a browser exposes multiple tabs as one MPRIS
-  player. Stream rows cannot supply separate artwork or playback controls;
+  player. A player card's mute button is available when it can be matched
+  unambiguously to a stream. Stream rows cannot supply separate artwork or playback controls;
   videos without an audio stream cannot be discovered this way.
 - VPN and WireGuard profiles discovered by NetworkManager can be connected or
   disconnected from a popup; available types depend on installed NetworkManager

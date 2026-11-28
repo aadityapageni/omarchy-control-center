@@ -133,5 +133,6 @@
   "media.playing": "Playing",
   "media.paused": "Paused",
   "media.streamsUnavailable": "Audio stream information is unavailable.",
-  "media.muteFailed": "Could not change this stream's mute state."
+  "media.muteFailed": "Could not change this stream's mute state.",
+  "media.muteUnavailable": "Mute unavailable for this player"
 }
