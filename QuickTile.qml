@@ -14,7 +14,7 @@ Controls.Button {
   property bool active: false
 
   implicitWidth: Style.space(120)
-  implicitHeight: Style.space(72)
+  implicitHeight: Style.space(82)
   padding: Style.space(9)
   hoverEnabled: true
 
@@ -44,7 +44,7 @@ Controls.Button {
       color: root.active ? Commons.Color.accent
         : (root.enabled ? Commons.Color.foreground : Commons.Color.muted)
       font.family: Style.font.family
-      font.pixelSize: Style.font.title
+      font.pixelSize: Style.space(28)
     }
 
     ColumnLayout {

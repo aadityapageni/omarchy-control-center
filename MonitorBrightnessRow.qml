@@ -4,10 +4,13 @@ import QtQuick.Layouts
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui as Ui
+import "ControlCenterModel.js" as Model
 
 Item {
   id: root
 
+  property var bar: null
   property string monitorName: ""
   property bool focused: false
   property int percent: 0
@@ -26,7 +29,7 @@ Item {
 
   function queueBrightness(value) {
     if (!available) return
-    percent = Math.max(0, Math.min(100, Math.round(value)))
+    percent = Model.clampPercent(value)
     pendingPercent = percent
     errorText = ""
     writeDebounce.restart()
@@ -39,13 +42,9 @@ Item {
       return
     }
     writeQueued = false
-    writeProcess.command = [
-      "omarchy-brightness-display",
-      "--no-osd",
-      "--monitor",
-      monitorName,
-      String(value) + "%"
-    ]
+    var command = Model.brightnessCommand(monitorName, value)
+    if (!command) return
+    writeProcess.command = command
     writeProcess.running = true
   }
 
@@ -132,39 +131,20 @@ Item {
       }
     }
 
-    Slider {
+    Ui.PanelSlider {
       id: brightnessSlider
+      bar: root.bar
       Layout.fillWidth: true
-      from: 0
-      to: 100
+      minimum: 0
+      maximum: 100
+      step: 1
+      integer: true
       value: root.percent
       enabled: root.available
-      onMoved: root.queueBrightness(value)
-
-      background: Rectangle {
-        x: brightnessSlider.leftPadding
-        y: brightnessSlider.topPadding + (brightnessSlider.availableHeight - height) / 2
-        width: brightnessSlider.availableWidth
-        height: Style.space(4)
-        radius: Math.min(Style.cornerRadius, height / 2)
-        color: Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
-
-        Rectangle {
-          width: brightnessSlider.visualPosition * parent.width
-          height: parent.height
-          radius: parent.radius
-          color: Commons.Color.accent
-        }
-      }
-
-      handle: Rectangle {
-        x: brightnessSlider.leftPadding
-          + brightnessSlider.visualPosition * (brightnessSlider.availableWidth - width)
-        y: brightnessSlider.topPadding + (brightnessSlider.availableHeight - height) / 2
-        width: Style.space(14)
-        height: width
-        radius: width / 2
-        color: brightnessSlider.enabled ? Commons.Color.accent : Commons.Color.muted
+      onMoved: function(value) { root.queueBrightness(value) }
+      onReleased: function(value) {
+        writeDebounce.stop()
+        root.applyBrightness(Model.clampPercent(value))
       }
     }
 

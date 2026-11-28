@@ -1,12 +1,13 @@
 # Control Center
 
 An Omarchy bar widget that opens a right-edge control drawer on the monitor
-where it was clicked. The grouped layout brings together quick settings,
-per-display brightness, audio output and volume, phone actions, VPN profiles,
-and recent notifications. “View all” expands notification history across the
-drawer canvas, inspired by Windows Notification Center while following Omarchy's
-theme. Colors, spacing, typography, and corner rounding follow the active
-Omarchy theme and shell style tokens.
+where it was clicked. The grouped layout puts per-display brightness and volume
+sliders above quick settings, with selectable Wi-Fi networks and Bluetooth
+devices, battery status, phone actions and mirroring, VPN profiles, and recent
+notifications. “View all” keeps notification history inside the drawer canvas,
+inspired by Windows Notification Center while following Omarchy's theme.
+Colors, spacing, typography, and corner rounding follow the active Omarchy theme
+and shell style tokens.
 
 Controls use the installed Omarchy shell APIs and local commands; the plugin
 does not start a second shell process. VPN profiles are read from
@@ -36,20 +37,23 @@ remains in the bar layout, remove only that entry from `shell.json`.
 
 ## Controls
 
-- Wi-Fi and Bluetooth show their live radio state; Night Light and Do Not
-  Disturb use Omarchy's commands and saved state.
+- Wi-Fi and Bluetooth show their live radio state.
+- Wi-Fi networks and Bluetooth devices can be selected from dedicated lists.
+  Secured personal Wi-Fi networks prompt for a passphrase; enterprise networks
+  remain managed by Omarchy's Network panel.
 - Each detected display gets its own brightness slider. Unsupported displays
   report that brightness is unavailable.
 - Audio controls adjust volume, mute state, and the selected output device.
 - VPN and WireGuard profiles discovered by NetworkManager can be connected or
   disconnected. Their available types depend on installed NetworkManager
   plugins.
-- KDE Connect devices show pairing/availability status and offer Ping, Ring,
-  and Lock actions when connected. The phone card shows its battery level
-  when KDE Connect's battery plugin provides one.
-- The drawer footer shows the laptop battery level and charging state through
-  UPower. Missing battery readings are reported as unavailable; no values are
-  estimated.
+- KDE Connect devices are discovered when the phone page opens; pair a new
+  device in KDE Connect, and use Ping, Ring, and Lock when connected. The phone
+  card shows its battery level when KDE Connect's battery plugin provides one.
+  Android screen mirroring uses `scrcpy` and requires an ADB-authorized phone.
+- Laptop battery status is shown above quick settings through UPower. While
+  discharging, the panel displays UPower's remaining-time estimate when
+  available; it does not invent an estimate when the service has none.
 - Recent notifications are read from Omarchy's local notification history and
   rendered as plain text; “View all” opens the full history in the drawer.
 - Failed commands, invalid notification history, and unavailable services are
@@ -57,3 +61,11 @@ remains in the bar layout, remove only that entry from `shell.json`.
 
 English strings are in `i18n/en.json`; Omarchy's translation loader falls back
 to English for languages without a plugin catalog yet.
+
+## Tests
+
+Run the focused QML model tests with:
+
+```sh
+QT_QPA_PLATFORM=offscreen qmltestrunner -input tests
+```

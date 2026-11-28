@@ -12,6 +12,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui as Ui
+import "ControlCenterModel.js" as Model
 
 Ui.Panel {
   id: root
@@ -23,26 +24,34 @@ Ui.Panel {
   property string page: "home"
   property bool drawerEntered: false
   property bool focusPrimed: false
-  property bool nightlightEnabled: false
-  property bool nightlightKnown: false
-  property bool nightlightCheckComplete: false
-  property bool doNotDisturb: false
-  property bool doNotDisturbKnown: false
-  property bool doNotDisturbCheckComplete: false
   property string errorKey: ""
+  property string wifiMessageKey: ""
+  property string bluetoothMessageKey: ""
   property string vpnMessage: ""
   property string phoneActionMessage: ""
+  property string phoneMirrorMessage: ""
+  property string pendingPhoneAction: ""
   property var vpnProfiles: []
   property bool vpnKnown: false
   property var pairedPhones: []
+  property var availablePhones: []
   property var phoneDevices: []
+  property var phoneMirrorDevices: []
   property bool phoneChecked: false
   property bool phoneToolAvailable: true
+  property bool phoneMirrorDevicesChecked: false
   property bool notificationHistoryAvailable: true
   property var notificationRows: []
   property bool audioOutputMenuOpen: false
+  property var selectedWifiNetwork: null
+  property string wifiPassphrase: ""
+  property var wifiScannerDevice: null
+  property bool ownsWifiScanning: false
+  property bool ownsBluetoothDiscovery: false
 
   readonly property var bluetoothAdapter: Bluetooth.defaultAdapter
+  readonly property var bluetoothDevices: bluetoothAdapter && bluetoothAdapter.devices
+    ? bluetoothAdapter.devices.values : []
   readonly property var audioSink: Pipewire.defaultAudioSink
   readonly property var systemBattery: UPower.displayDevice
   readonly property var monitors: Hyprland.monitors ? Hyprland.monitors.values : []
@@ -54,6 +63,7 @@ Ui.Panel {
     return null
   }
   readonly property bool wifiAvailable: Networking.backend === NetworkBackendType.NetworkManager && !!wifiDevice
+  readonly property var wifiNetworks: wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
   readonly property bool audioAvailable: !!(audioSink && audioSink.audio)
   readonly property real audioVolume: audioAvailable ? audioSink.audio.volume : 0
   readonly property bool audioMuted: audioAvailable ? audioSink.audio.muted : true
@@ -70,6 +80,11 @@ Ui.Panel {
   readonly property bool systemBatteryCharging: !!(systemBattery
     && (systemBattery.state === UPowerDeviceState.Charging
       || systemBattery.state === UPowerDeviceState.PendingCharge))
+  readonly property bool systemBatteryDischarging: !!(systemBattery
+    && systemBattery.state === UPowerDeviceState.Discharging)
+  readonly property var systemBatteryTimeRemaining: systemBattery && !systemBatteryCharging
+    && systemBattery.state === UPowerDeviceState.Discharging
+    ? Model.remainingBatteryTime(systemBattery.timeToEmpty) : null
   readonly property var audioSinkOptions: {
     var result = []
     var nodes = Pipewire.nodes ? Pipewire.nodes.values : []
@@ -91,7 +106,7 @@ Ui.Panel {
   }
   readonly property var availablePhone: {
     for (var i = 0; i < phoneDevices.length; i++) {
-      if (phoneDevices[i].available) return phoneDevices[i]
+      if (phoneDevices[i].paired && phoneDevices[i].available) return phoneDevices[i]
     }
     return null
   }
@@ -99,6 +114,8 @@ Ui.Panel {
     if (page === "vpn") return strings.t("page.vpn")
     if (page === "phone") return strings.t("page.phone")
     if (page === "notifications") return strings.t("page.notifications")
+    if (page === "wifi") return strings.t("page.wifi")
+    if (page === "bluetooth") return strings.t("page.bluetooth")
     return strings.t("panel.title")
   }
 
@@ -136,28 +153,100 @@ Ui.Panel {
     bluetoothProcess.running = true
   }
 
-  function toggleNightlight() {
-    if (nightlightProcess.running || nightlightStatusProcess.running) return
-    errorKey = ""
-    nightlightProcess.running = true
+  function setAudioVolume(value) {
+    if (!audioAvailable) return
+    var volume = Model.volumeFromPercent(value)
+    if (volume !== null) audioSink.audio.volume = volume
   }
 
-  function refreshNightlight() {
-    if (!nightlightStatusProcess.running) {
-      nightlightCheckComplete = false
-      nightlightStatusProcess.running = true
+  function wifiNetworkName(network) {
+    return network ? String(network.name || "") : ""
+  }
+
+  function selectWifiNetwork(network) {
+    var action = Model.wifiAction(network, WifiSecurityType.Open, WifiSecurityType.Owe)
+    wifiMessageKey = ""
+    if (action === "disconnect") {
+      network.disconnect()
+      selectedWifiNetwork = null
+      wifiPassphrase = ""
+    } else if (action === "connect") {
+      network.connect()
+      selectedWifiNetwork = null
+      wifiPassphrase = ""
+    } else if (action === "credentials") {
+      if (Model.isEnterpriseWifi(network, WifiSecurityType.Wpa2Eap, WifiSecurityType.WpaEap)) {
+        wifiMessageKey = "wifi.enterpriseUnsupported"
+        return
+      }
+      selectedWifiNetwork = network
+      wifiPassphrase = ""
     }
   }
 
-  function toggleDoNotDisturb() {
-    if (dndProcess.running) return
-    errorKey = ""
-    dndProcess.running = true
+  function submitWifiPassphrase() {
+    if (!selectedWifiNetwork || wifiPassphrase === "") return
+    selectedWifiNetwork.connectWithPsk(wifiPassphrase)
+    selectedWifiNetwork = null
+    wifiPassphrase = ""
+    wifiMessageKey = ""
   }
 
-  function setAudioVolume(value) {
-    if (!audioAvailable) return
-    audioSink.audio.volume = Math.max(0, Math.min(1, value))
+  function startWifiScan() {
+    if (!wifiAvailable || !wifiDevice) {
+      wifiMessageKey = "wifi.unavailable"
+      return
+    }
+    if (!Networking.wifiEnabled) {
+      wifiMessageKey = ""
+      return
+    }
+    stopWifiScan()
+    wifiScannerDevice = wifiDevice
+    ownsWifiScanning = !wifiScannerDevice.scannerEnabled
+    wifiScannerDevice.scannerEnabled = true
+    wifiScanTimer.restart()
+  }
+
+  function stopWifiScan() {
+    wifiScanTimer.stop()
+    if (wifiScannerDevice && ownsWifiScanning)
+      wifiScannerDevice.scannerEnabled = false
+    wifiScannerDevice = null
+    ownsWifiScanning = false
+  }
+
+  function startBluetoothScan() {
+    if (!bluetoothAdapter || !bluetoothAdapter.enabled) {
+      bluetoothMessageKey = "bluetooth.turnOnToScan"
+      return
+    }
+    bluetoothMessageKey = ""
+    if (!bluetoothAdapter.discovering) {
+      ownsBluetoothDiscovery = true
+      bluetoothAdapter.discovering = true
+    }
+    if (ownsBluetoothDiscovery) bluetoothScanTimer.restart()
+  }
+
+  function stopBluetoothScan() {
+    bluetoothScanTimer.stop()
+    if (ownsBluetoothDiscovery && bluetoothAdapter && bluetoothAdapter.discovering)
+      bluetoothAdapter.discovering = false
+    ownsBluetoothDiscovery = false
+  }
+
+  function selectBluetoothDevice(device) {
+    if (!device || bluetoothDeviceProcess.running || !device.address) return
+    var action = Model.bluetoothAction(device)
+    if (action === "unavailable") return
+    bluetoothMessageKey = ""
+    bluetoothDeviceProcess.command = [
+      "omarchy-bluetooth-device",
+      action,
+      String(device.address)
+    ]
+    bluetoothDeviceProcess.running = true
   }
 
   function setDefaultSink(node) {
@@ -174,29 +263,6 @@ Ui.Panel {
       String(node.name)
     ]
     audioDeviceProcess.running = true
-  }
-
-  function loadDoNotDisturb(raw) {
-    var value = String(raw || "").trim()
-    if (value === "") {
-      doNotDisturb = false
-      doNotDisturbKnown = true
-      doNotDisturbCheckComplete = true
-      if (errorKey === "error.notificationStatus") errorKey = ""
-      return
-    }
-    try {
-      var state = JSON.parse(value)
-      if (!state || typeof state.dnd !== "boolean") throw new Error("Missing dnd state")
-      doNotDisturb = state.dnd
-      doNotDisturbKnown = true
-      doNotDisturbCheckComplete = true
-      if (errorKey === "error.notificationStatus") errorKey = ""
-    } catch (error) {
-      doNotDisturbKnown = false
-      doNotDisturbCheckComplete = true
-      errorKey = "error.notificationStatus"
-    }
   }
 
   function loadNotificationHistory(raw) {
@@ -240,20 +306,7 @@ Ui.Panel {
   }
 
   function parseKdeConnectDevices(raw) {
-    var text = String(raw || "")
-    if (text.length > 32768) return null
-    var rows = []
-    var lines = text.split("\n")
-    for (var i = 0; i < lines.length; i++) {
-      var separator = lines[i].indexOf(": ")
-      if (separator <= 0) continue
-      var id = lines[i].slice(0, separator).trim()
-      var name = lines[i].slice(separator + 2).trim()
-      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || name === "") continue
-      rows.push({ id: id, name: name.slice(0, 100) })
-      if (rows.length >= 32) break
-    }
-    return rows
+    return Model.parseKdeConnectDevices(raw)
   }
 
   function refreshPhones() {
@@ -267,6 +320,9 @@ Ui.Panel {
     if (!phoneChecked) return "state.checking"
     if (!phoneToolAvailable) return "phone.unavailable"
     if (availablePhone) return "phone.connected"
+    for (var i = 0; i < phoneDevices.length; i++) {
+      if (!phoneDevices[i].paired && phoneDevices[i].available) return "phone.pairingAvailable"
+    }
     return pairedPhones.length > 0 ? "phone.offline" : "phone.notPaired"
   }
 
@@ -277,18 +333,7 @@ Ui.Panel {
   }
 
   function mergePhoneLists() {
-    var availableIds = []
-    for (var i = 0; i < phoneDevices.length; i++) availableIds.push(phoneDevices[i].id)
-    var combined = []
-    for (var j = 0; j < pairedPhones.length; j++) {
-      var device = pairedPhones[j]
-      combined.push({
-        id: device.id,
-        name: device.name,
-        available: availableIds.indexOf(device.id) !== -1
-      })
-    }
-    phoneDevices = combined
+    phoneDevices = Model.mergePhoneDevices(pairedPhones, availablePhones)
     phoneChecked = true
     phoneToolAvailable = true
   }
@@ -296,13 +341,67 @@ Ui.Panel {
   function runPhoneAction(deviceId, action) {
     if (phoneActionProcess.running || !/^[A-Za-z0-9_-]{1,128}$/.test(deviceId)) return
     var flag = ""
-    if (action === "ping") flag = "--ping"
+    if (action === "pair") flag = "--pair"
+    else if (action === "ping") flag = "--ping"
     else if (action === "ring") flag = "--ring"
     else if (action === "lock") flag = "--lock"
     if (flag === "") return
     phoneActionMessage = ""
+    pendingPhoneAction = action
     phoneActionProcess.command = ["kdeconnect-cli", "--device", deviceId, flag]
     phoneActionProcess.running = true
+  }
+
+  function discoverPhones() {
+    if (phoneRefreshProcess.running) return
+    phoneActionMessage = ""
+    phoneRefreshProcess.running = true
+  }
+
+  function openKdeConnect() {
+    if (kdeconnectAppProcess.running) return
+    phoneActionMessage = ""
+    kdeconnectAppProcess.command = ["kdeconnect-app"]
+    kdeconnectAppProcess.running = true
+  }
+
+  function refreshPhoneMirrors() {
+    if (phoneMirrorListProcess.running) return
+    phoneMirrorDevicesChecked = false
+    phoneMirrorMessage = ""
+    phoneMirrorListProcess.running = true
+  }
+
+  function mirrorPhone(serial) {
+    if (phoneMirrorProcess.running || !/^[A-Za-z0-9._:-]{1,128}$/.test(serial)) return
+    phoneMirrorMessage = ""
+    phoneMirrorProcess.command = ["scrcpy", "--serial", serial]
+    phoneMirrorProcess.running = true
+  }
+
+  function batteryRemainingLabel() {
+    if (!systemBatteryDischarging) return ""
+    if (!systemBatteryTimeRemaining) return strings.t("battery.remainingUnknown")
+    if (systemBatteryTimeRemaining.hours > 0) {
+      return strings.t("battery.remainingHours")
+        .arg(Commons.I18n.formatNumber(systemBatteryTimeRemaining.hours))
+        .arg(Commons.I18n.formatNumber(systemBatteryTimeRemaining.minutes))
+    }
+    return strings.t("battery.remainingMinutes")
+      .arg(Commons.I18n.formatNumber(systemBatteryTimeRemaining.minutes))
+  }
+
+  function batteryStatusLabel() {
+    if (!systemBatteryAvailable) return strings.t("battery.unavailable")
+    if (systemBatteryCharging) return strings.t("battery.charging")
+    if (systemBatteryDischarging) return batteryRemainingLabel()
+    if (systemBattery.state === UPowerDeviceState.FullyCharged)
+      return strings.t("battery.fullyCharged")
+    if (systemBattery.state === UPowerDeviceState.Empty)
+      return strings.t("battery.empty")
+    if (systemBattery.state === UPowerDeviceState.PendingDischarge)
+      return strings.t("battery.remainingUnknown")
+    return strings.t("battery.statusUnknown")
   }
 
   function splitNmcliFields(line) {
@@ -399,15 +498,17 @@ Ui.Panel {
         if (surface.contentReady) root.drawerEntered = true
         keyCatcher.forceActiveFocus()
         if (surface.backingWindowVisible) focusPrimeTimer.restart()
-        root.refreshNightlight()
         root.refreshVpn()
         root.refreshPhones()
+        root.refreshPhoneMirrors()
         for (var i = 0; i < displayRepeater.count; i++) {
           var row = displayRepeater.itemAt(i)
           if (row) row.refresh()
         }
       })
     } else {
+      stopWifiScan()
+      stopBluetoothScan()
       if (bar && bar.activePopout === (hostWidget || root))
         bar.releasePopout(hostWidget || root)
       drawerEntered = false
@@ -418,18 +519,29 @@ Ui.Panel {
     }
   }
 
+  onPageChanged: {
+    if (page !== "wifi") stopWifiScan()
+    if (page !== "bluetooth") stopBluetoothScan()
+    if (page === "wifi") wifiMessageKey = ""
+    if (page === "bluetooth") bluetoothMessageKey = ""
+    if (page === "phone" && opened) {
+      Qt.callLater(function() {
+        if (root.opened && root.page === "phone") {
+          root.discoverPhones()
+          root.refreshPhoneMirrors()
+        }
+      })
+    }
+  }
+
+  Component.onDestruction: {
+    stopWifiScan()
+    stopBluetoothScan()
+  }
+
   Commons.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
-  }
-
-  FileView {
-    path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state"))
-      + "/omarchy/notifications/quiet.json"
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.loadDoNotDisturb(text())
-    onLoadFailed: root.loadDoNotDisturb("")
   }
 
   FileView {
@@ -442,44 +554,6 @@ Ui.Panel {
   }
 
   Process {
-    id: nightlightStatusProcess
-    command: ["omarchy", "toggle", "nightlight", "--status"]
-    stdout: StdioCollector { id: nightlightStatusOutput; waitForEnd: true }
-    onExited: function(exitCode) {
-      if (exitCode !== 0) {
-        root.nightlightKnown = false
-        root.nightlightCheckComplete = true
-        root.errorKey = "error.nightlightStatus"
-        return
-      }
-      try {
-        var state = JSON.parse(String(nightlightStatusOutput.text || ""))
-        if (!state || typeof state.enabled !== "boolean") throw new Error("Missing enabled state")
-        root.nightlightEnabled = state.enabled
-        root.nightlightKnown = true
-        root.nightlightCheckComplete = true
-        if (root.errorKey === "error.nightlightStatus") root.errorKey = ""
-      } catch (error) {
-        root.nightlightKnown = false
-        root.nightlightCheckComplete = true
-        root.errorKey = "error.nightlightStatus"
-      }
-    }
-  }
-
-  Process {
-    id: nightlightProcess
-    command: ["omarchy", "toggle", "nightlight"]
-    onExited: function(exitCode) {
-      if (exitCode !== 0) {
-        root.errorKey = "error.nightlight"
-        return
-      }
-      root.refreshNightlight()
-    }
-  }
-
-  Process {
     id: bluetoothProcess
     onExited: function(exitCode) {
       if (exitCode !== 0) root.errorKey = "error.bluetooth"
@@ -487,11 +561,25 @@ Ui.Panel {
   }
 
   Process {
-    id: dndProcess
-    command: ["omarchy", "toggle", "notification", "silencing"]
+    id: bluetoothDeviceProcess
     onExited: function(exitCode) {
-      if (exitCode !== 0) root.errorKey = "error.notifications"
+      root.bluetoothMessageKey = exitCode === 0 ? "" : "bluetooth.actionFailed"
     }
+    onErrorOccurred: root.bluetoothMessageKey = "bluetooth.actionFailed"
+  }
+
+  Timer {
+    id: wifiScanTimer
+    interval: 12000
+    repeat: false
+    onTriggered: root.stopWifiScan()
+  }
+
+  Timer {
+    id: bluetoothScanTimer
+    interval: 12000
+    repeat: false
+    onTriggered: root.stopBluetoothScan()
   }
 
   Process {
@@ -511,11 +599,17 @@ Ui.Panel {
         root.phoneToolAvailable = false
         root.phoneChecked = true
         root.pairedPhones = []
+        root.availablePhones = []
         root.phoneDevices = []
         return
       }
       root.pairedPhones = result
       phoneAvailableProcess.running = true
+    }
+    onErrorOccurred: {
+      root.phoneToolAvailable = false
+      root.phoneChecked = true
+      root.phoneDevices = []
     }
   }
 
@@ -526,12 +620,15 @@ Ui.Panel {
     onExited: function(exitCode) {
       var result = root.parseKdeConnectDevices(availablePhoneOutput.text)
       if (exitCode !== 0 || result === null) {
-        root.phoneToolAvailable = false
-        root.phoneChecked = true
-        root.phoneDevices = []
+        root.availablePhones = []
+        root.mergePhoneLists()
         return
       }
-      root.phoneDevices = result
+      root.availablePhones = result
+      root.mergePhoneLists()
+    }
+    onErrorOccurred: {
+      root.availablePhones = []
       root.mergePhoneLists()
     }
   }
@@ -540,7 +637,72 @@ Ui.Panel {
     id: phoneActionProcess
     onExited: function(exitCode) {
       root.phoneActionMessage = strings.t(exitCode === 0 ? "phone.actionSent" : "phone.actionFailed")
+      if (exitCode === 0 && root.pendingPhoneAction === "pair")
+        Qt.callLater(function() { root.refreshPhones() })
+      root.pendingPhoneAction = ""
     }
+    onErrorOccurred: {
+      root.phoneActionMessage = strings.t("phone.actionFailed")
+      root.pendingPhoneAction = ""
+    }
+  }
+
+  Process {
+    id: phoneRefreshProcess
+    command: ["kdeconnect-cli", "--refresh"]
+    onExited: function(exitCode) {
+      if (exitCode !== 0) {
+        root.phoneActionMessage = strings.t("phone.discoveryFailed")
+        return
+      }
+      root.refreshPhones()
+    }
+    onErrorOccurred: root.phoneActionMessage = strings.t("phone.discoveryFailed")
+  }
+
+  Process {
+    id: kdeconnectAppProcess
+    onExited: function(exitCode) {
+      if (exitCode !== 0) root.phoneActionMessage = strings.t("phone.pairingAppFailed")
+    }
+    onErrorOccurred: root.phoneActionMessage = strings.t("phone.pairingAppFailed")
+  }
+
+  Process {
+    id: phoneMirrorListProcess
+    command: ["adb", "devices", "-l"]
+    stdout: StdioCollector { id: adbDevicesOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      var result = Model.parseAdbDevices(adbDevicesOutput.text)
+      root.phoneMirrorDevicesChecked = true
+      if (exitCode !== 0 || result === null) {
+        root.phoneMirrorDevices = []
+        root.phoneMirrorMessage = strings.t("phone.mirrorUnavailable")
+        return
+      }
+      root.phoneMirrorDevices = result
+      root.phoneMirrorMessage = ""
+    }
+    onErrorOccurred: {
+      root.phoneMirrorDevicesChecked = true
+      root.phoneMirrorDevices = []
+      root.phoneMirrorMessage = strings.t("phone.mirrorUnavailable")
+    }
+  }
+
+  Process {
+    id: phoneMirrorProcess
+    stdout: StdioCollector { waitForEnd: true }
+    stderr: StdioCollector { id: phoneMirrorError; waitForEnd: true }
+    onExited: function(exitCode) {
+      if (exitCode !== 0) {
+        var detail = String(phoneMirrorError.text || "").trim().slice(0, 180)
+        root.phoneMirrorMessage = detail === ""
+          ? strings.t("phone.mirrorFailed")
+          : strings.t("phone.mirrorFailedWithDetail").arg(detail)
+      }
+    }
+    onErrorOccurred: root.phoneMirrorMessage = strings.t("phone.mirrorFailed")
   }
 
   Process {
@@ -791,19 +953,24 @@ Ui.Panel {
               Layout.fillHeight: true
               currentIndex: root.page === "vpn" ? 1
                 : root.page === "phone" ? 2
-                : root.page === "notifications" ? 3 : 0
+                : root.page === "notifications" ? 3
+                : root.page === "wifi" ? 4
+                : root.page === "bluetooth" ? 5 : 0
 
               ScrollView {
                 id: homeScroll
                 clip: true
                 ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
-                ColumnLayout {
+                GridLayout {
                   width: homeScroll.availableWidth
-                  spacing: Style.space(10)
+                  columns: 1
+                  rowSpacing: Style.space(10)
+                  columnSpacing: 0
 
                   Rectangle {
                     Layout.fillWidth: true
+                    Layout.row: 3
                     implicitHeight: quickContent.implicitHeight + Style.space(24)
                     radius: Style.cornerRadius
                     color: root.cardFill
@@ -871,30 +1038,32 @@ Ui.Panel {
                           }
                         }
 
-                        QuickTile {
+                      }
+
+                      RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.space(7)
+
+                        Ui.Button {
                           Layout.fillWidth: true
-                          Layout.minimumWidth: 0
-                          title: strings.t("control.nightlight")
-                          symbol: "☼"
-                          active: root.nightlightKnown && root.nightlightEnabled
-                          status: !root.nightlightKnown
-                            ? strings.t(root.nightlightCheckComplete ? "state.unavailable" : "state.checking")
-                            : (root.nightlightEnabled ? strings.t("state.on") : strings.t("state.off"))
-                          enabled: !nightlightProcess.running && !nightlightStatusProcess.running
-                          onClicked: root.toggleNightlight()
+                          text: strings.t("wifi.select")
+                          bordered: true
+                          enabled: root.wifiAvailable
+                          onClicked: {
+                            root.page = "wifi"
+                            root.startWifiScan()
+                          }
                         }
 
-                        QuickTile {
+                        Ui.Button {
                           Layout.fillWidth: true
-                          Layout.minimumWidth: 0
-                          title: strings.t("control.notifications")
-                          symbol: "◌"
-                          active: root.doNotDisturbKnown && root.doNotDisturb
-                          status: !root.doNotDisturbKnown
-                            ? strings.t(root.doNotDisturbCheckComplete ? "state.unavailable" : "state.checking")
-                            : (root.doNotDisturb ? strings.t("state.on") : strings.t("state.off"))
-                          enabled: !dndProcess.running
-                          onClicked: root.toggleDoNotDisturb()
+                          text: strings.t("bluetooth.select")
+                          bordered: true
+                          enabled: !!root.bluetoothAdapter
+                          onClicked: {
+                            root.page = "bluetooth"
+                            root.startBluetoothScan()
+                          }
                         }
                       }
                     }
@@ -902,6 +1071,7 @@ Ui.Panel {
 
                   Rectangle {
                     Layout.fillWidth: true
+                    Layout.row: 0
                     implicitHeight: displayContent.implicitHeight + Style.space(24)
                     radius: Style.cornerRadius
                     color: root.cardFill
@@ -930,6 +1100,7 @@ Ui.Panel {
                         MonitorBrightnessRow {
                           required property var modelData
                           Layout.fillWidth: true
+                          bar: root.bar
                           monitorName: String(modelData.name || "")
                           focused: !!modelData.focused
                           Component.onCompleted: if (root.opened) refresh()
@@ -950,6 +1121,7 @@ Ui.Panel {
 
                   Rectangle {
                     Layout.fillWidth: true
+                    Layout.row: 1
                     implicitHeight: audioContent.implicitHeight + Style.space(24)
                     radius: Style.cornerRadius
                     color: root.cardFill
@@ -994,40 +1166,17 @@ Ui.Panel {
                         }
                       }
 
-                      Slider {
+                      Ui.PanelSlider {
                         id: volumeSlider
+                        bar: root.bar
                         Layout.fillWidth: true
-                        from: 0
-                        to: 100
+                        minimum: 0
+                        maximum: 100
+                        step: 1
+                        integer: true
                         value: root.audioAvailable ? root.audioVolume * 100 : 0
                         enabled: root.audioAvailable
-                        onMoved: root.setAudioVolume(value / 100)
-
-                        background: Rectangle {
-                          x: volumeSlider.leftPadding
-                          y: volumeSlider.topPadding + (volumeSlider.availableHeight - height) / 2
-                          width: volumeSlider.availableWidth
-                          height: Style.space(4)
-                          radius: Math.min(Style.cornerRadius, height / 2)
-                          color: root.cardBorder
-
-                          Rectangle {
-                            width: volumeSlider.visualPosition * parent.width
-                            height: parent.height
-                            radius: parent.radius
-                            color: Commons.Color.accent
-                          }
-                        }
-
-                        handle: Rectangle {
-                          x: volumeSlider.leftPadding
-                            + volumeSlider.visualPosition * (volumeSlider.availableWidth - width)
-                          y: volumeSlider.topPadding + (volumeSlider.availableHeight - height) / 2
-                          width: Style.space(14)
-                          height: width
-                          radius: width / 2
-                          color: volumeSlider.enabled ? Commons.Color.accent : Commons.Color.muted
-                        }
+                        onMoved: function(value) { root.setAudioVolume(value) }
                       }
 
                       Ui.Button {
@@ -1071,6 +1220,72 @@ Ui.Panel {
 
                   Rectangle {
                     Layout.fillWidth: true
+                    Layout.row: 2
+                    implicitHeight: batteryContent.implicitHeight + Style.space(24)
+                    radius: Style.cornerRadius
+                    color: root.cardFill
+                    border.width: root.cardBorderWidth
+                    border.color: root.cardBorder
+
+                    RowLayout {
+                      id: batteryContent
+                      anchors.fill: parent
+                      anchors.margins: Style.space(12)
+                      spacing: Style.space(10)
+
+                      Text {
+                        textFormat: Text.PlainText
+                        text: "▰"
+                        color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
+                          ? Commons.Color.urgent : Commons.Color.accent
+                        font.family: Style.font.family
+                        font.pixelSize: Style.space(28)
+                      }
+
+                      ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.space(2)
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: strings.t("battery.laptop")
+                          color: Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.body
+                          font.bold: true
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: root.batteryStatusLabel()
+                          color: root.systemBatteryDischarging
+                            ? Commons.Color.muted : Commons.Color.accent
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          wrapMode: Text.WordWrap
+                        }
+                      }
+
+                      Text {
+                        textFormat: Text.PlainText
+                        text: root.systemBatteryAvailable
+                          ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
+                          : strings.t("battery.unavailable")
+                        color: root.systemBatteryAvailable
+                          ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
+                          : Commons.Color.muted
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.subtitle
+                        font.bold: true
+                      }
+                    }
+                  }
+
+                  Rectangle {
+                    Layout.fillWidth: true
+                    Layout.row: 4
                     implicitHeight: phoneContent.implicitHeight + Style.space(24)
                     radius: Style.cornerRadius
                     color: root.cardFill
@@ -1114,10 +1329,26 @@ Ui.Panel {
                           }
                         }
 
-                        Ui.Button {
-                          text: strings.t("panel.more")
-                          bordered: true
-                          onClicked: root.page = "phone"
+                        RowLayout {
+                          spacing: Style.space(6)
+
+                          Ui.Button {
+                            text: strings.t("phone.mirror")
+                            bordered: true
+                            onClicked: {
+                              root.page = "phone"
+                              root.refreshPhoneMirrors()
+                            }
+                          }
+
+                          Ui.Button {
+                            text: strings.t("panel.more")
+                            bordered: true
+                            onClicked: {
+                              root.page = "phone"
+                              root.refreshPhoneMirrors()
+                            }
+                          }
                         }
                       }
 
@@ -1165,6 +1396,7 @@ Ui.Panel {
 
                   Rectangle {
                     Layout.fillWidth: true
+                    Layout.row: 5
                     implicitHeight: notificationsContent.implicitHeight + Style.space(24)
                     radius: Style.cornerRadius
                     color: root.cardFill
@@ -1365,6 +1597,138 @@ Ui.Panel {
                     wrapMode: Text.WordWrap
                   }
 
+                  Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: mirrorContent.implicitHeight + Style.space(24)
+                    radius: Style.cornerRadius
+                    color: root.cardFill
+                    border.width: root.cardBorderWidth
+                    border.color: root.cardBorder
+
+                    ColumnLayout {
+                      id: mirrorContent
+                      anchors.fill: parent
+                      anchors.margins: Style.space(12)
+                      spacing: Style.space(7)
+
+                      RowLayout {
+                        Layout.fillWidth: true
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: strings.t("phone.mirror")
+                          color: Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.body
+                          font.bold: true
+                        }
+
+                        Ui.Button {
+                          text: strings.t("panel.refresh")
+                          bordered: true
+                          enabled: !phoneMirrorListProcess.running
+                          onClicked: root.refreshPhoneMirrors()
+                        }
+                      }
+
+                      Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: strings.t("phone.mirrorHelp")
+                        color: Commons.Color.muted
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
+                        wrapMode: Text.WordWrap
+                      }
+
+                      Repeater {
+                        model: root.phoneMirrorDevices
+                        delegate: RowLayout {
+                          required property var modelData
+                          Layout.fillWidth: true
+
+                          Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: modelData.name
+                            color: Commons.Color.foreground
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.body
+                            elide: Text.ElideRight
+                          }
+
+                          Ui.Button {
+                            text: strings.t("phone.mirror")
+                            bordered: true
+                            enabled: !phoneMirrorProcess.running
+                            onClicked: root.mirrorPhone(modelData.serial)
+                          }
+                        }
+                      }
+
+                      Text {
+                        Layout.fillWidth: true
+                        visible: !root.phoneMirrorDevicesChecked
+                        textFormat: Text.PlainText
+                        text: strings.t("state.checking")
+                        color: Commons.Color.muted
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
+                      }
+
+                      Text {
+                        Layout.fillWidth: true
+                        visible: root.phoneMirrorDevicesChecked && root.phoneMirrorDevices.length === 0
+                        textFormat: Text.PlainText
+                        text: strings.t("phone.mirrorNoDevices")
+                        color: Commons.Color.muted
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
+                        wrapMode: Text.WordWrap
+                      }
+
+                      Text {
+                        Layout.fillWidth: true
+                        visible: root.phoneMirrorMessage !== ""
+                        textFormat: Text.PlainText
+                        text: root.phoneMirrorMessage
+                        color: Commons.Color.urgent
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
+                        wrapMode: Text.WordWrap
+                      }
+                    }
+                  }
+
+                  RowLayout {
+                    Layout.fillWidth: true
+
+                    Text {
+                      Layout.fillWidth: true
+                      textFormat: Text.PlainText
+                      text: strings.t("phone.devices")
+                      color: Commons.Color.foreground
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.body
+                      font.bold: true
+                    }
+
+                    Ui.Button {
+                      text: strings.t("phone.find")
+                      bordered: true
+                      enabled: !phoneRefreshProcess.running
+                      onClicked: root.discoverPhones()
+                    }
+
+                    Ui.Button {
+                      text: strings.t("phone.pairingSettings")
+                      bordered: true
+                      enabled: !kdeconnectAppProcess.running
+                      onClicked: root.openKdeConnect()
+                    }
+                  }
+
                   Repeater {
                     model: root.phoneDevices
                     Rectangle {
@@ -1398,8 +1762,11 @@ Ui.Panel {
 
                           Text {
                             textFormat: Text.PlainText
-                            text: strings.t(modelData.available ? "phone.connected" : "phone.offline")
-                            color: modelData.available ? Commons.Color.accent : Commons.Color.muted
+                            text: strings.t(!modelData.paired
+                              ? "phone.pairingAvailable"
+                              : (modelData.available ? "phone.connected" : "phone.offline"))
+                            color: modelData.available && modelData.paired
+                              ? Commons.Color.accent : Commons.Color.muted
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
                           }
@@ -1407,6 +1774,7 @@ Ui.Panel {
 
                         RowLayout {
                           Layout.fillWidth: true
+                          visible: modelData.paired
                           spacing: Style.space(6)
 
                           Text {
@@ -1448,6 +1816,16 @@ Ui.Panel {
 
                           Ui.Button {
                             Layout.fillWidth: true
+                            visible: !modelData.paired
+                            text: strings.t("phone.pair")
+                            bordered: true
+                            enabled: modelData.available && !phoneActionProcess.running
+                            onClicked: root.runPhoneAction(modelData.id, "pair")
+                          }
+
+                          Ui.Button {
+                            Layout.fillWidth: true
+                            visible: modelData.paired
                             text: strings.t("phone.ping")
                             bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
@@ -1456,6 +1834,7 @@ Ui.Panel {
 
                           Ui.Button {
                             Layout.fillWidth: true
+                            visible: modelData.paired
                             text: strings.t("phone.ring")
                             bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
@@ -1464,6 +1843,7 @@ Ui.Panel {
 
                           Ui.Button {
                             Layout.fillWidth: true
+                            visible: modelData.paired
                             text: strings.t("phone.lock")
                             bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
@@ -1488,8 +1868,7 @@ Ui.Panel {
                     Layout.fillWidth: true
                     visible: root.phoneChecked && (!root.phoneToolAvailable || root.phoneDevices.length === 0)
                     textFormat: Text.PlainText
-                    text: strings.t(root.phoneToolAvailable
-                      ? "phone.notPaired" : "phone.unavailable")
+                    text: strings.t(root.phoneToolAvailable ? "phone.notPaired" : "phone.unavailable")
                     color: root.phoneToolAvailable ? Commons.Color.muted : Commons.Color.urgent
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
@@ -1507,6 +1886,7 @@ Ui.Panel {
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
                   }
+
                 }
               }
 
@@ -1596,54 +1976,360 @@ Ui.Panel {
                   }
                 }
               }
-            }
 
-            Rectangle {
-              Layout.fillWidth: true
-              implicitHeight: Style.space(42)
-              radius: Style.cornerRadius
-              color: root.cardFill
-              border.width: root.cardBorderWidth
-              border.color: root.cardBorder
+              ScrollView {
+                id: wifiScroll
+                clip: true
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
-              RowLayout {
-                anchors.fill: parent
-                anchors.margins: Style.space(10)
-                spacing: Style.space(8)
+                ColumnLayout {
+                  width: wifiScroll.availableWidth
+                  spacing: Style.space(10)
 
-                Text {
-                  textFormat: Text.PlainText
-                  text: strings.t("battery.laptop")
-                  color: Commons.Color.foreground
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
+                  RowLayout {
+                    Layout.fillWidth: true
+
+                    Text {
+                      Layout.fillWidth: true
+                      textFormat: Text.PlainText
+                      text: strings.t("wifi.description")
+                      color: Commons.Color.muted
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      wrapMode: Text.WordWrap
+                    }
+
+                    Ui.Button {
+                      text: strings.t("panel.refresh")
+                      bordered: true
+                      enabled: root.wifiAvailable && Networking.wifiEnabled
+                      onClicked: root.startWifiScan()
+                    }
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: !root.wifiAvailable
+                    textFormat: Text.PlainText
+                    text: strings.t("wifi.unavailable")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.wifiAvailable && !Networking.wifiEnabled
+                    textFormat: Text.PlainText
+                    text: strings.t("wifi.turnOn")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Repeater {
+                    model: root.wifiAvailable && Networking.wifiEnabled ? root.wifiNetworks : []
+                    delegate: Rectangle {
+                      required property var modelData
+                      Layout.fillWidth: true
+                      implicitHeight: wifiRow.implicitHeight + Style.space(20)
+                      radius: Style.cornerRadius
+                      color: root.cardFill
+                      border.width: root.cardBorderWidth
+                      border.color: root.cardBorder
+
+                      Connections {
+                        target: modelData
+                        function onConnectionFailed(reason) {
+                          root.wifiMessageKey = "wifi.connectionFailed"
+                        }
+                      }
+
+                      RowLayout {
+                        id: wifiRow
+                        anchors.fill: parent
+                        anchors.margins: Style.space(10)
+                        spacing: Style.space(8)
+
+                        Text {
+                          textFormat: Text.PlainText
+                          text: "⌁"
+                          color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                          font.family: Style.font.family
+                          font.pixelSize: Style.space(24)
+                        }
+
+                        ColumnLayout {
+                          Layout.fillWidth: true
+                          spacing: Style.space(2)
+
+                          Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: String(modelData.name || "")
+                            color: Commons.Color.foreground
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.body
+                            font.bold: true
+                            elide: Text.ElideRight
+                          }
+
+                          Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: strings.t(modelData.connected ? "wifi.connected"
+                              : (modelData.known ? "wifi.saved" : "wifi.available"))
+                            color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.bodySmall
+                            elide: Text.ElideRight
+                          }
+                        }
+
+                        Ui.Button {
+                          text: strings.t(modelData.connected ? "wifi.disconnect" : "wifi.connect")
+                          bordered: true
+                          enabled: !modelData.stateChanging
+                          onClicked: root.selectWifiNetwork(modelData)
+                        }
+                      }
+                    }
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.wifiAvailable && Networking.wifiEnabled && root.wifiNetworks.length === 0
+                      && root.wifiScannerDevice !== null
+                    textFormat: Text.PlainText
+                    text: strings.t("wifi.scanning")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.wifiAvailable && Networking.wifiEnabled
+                      && root.wifiNetworks.length === 0 && root.wifiScannerDevice === null
+                    textFormat: Text.PlainText
+                    text: strings.t("wifi.noNetworks")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Rectangle {
+                    Layout.fillWidth: true
+                    visible: !!root.selectedWifiNetwork
+                    implicitHeight: passwordContent.implicitHeight + Style.space(24)
+                    radius: Style.cornerRadius
+                    color: root.cardFill
+                    border.width: root.cardBorderWidth
+                    border.color: root.cardBorder
+
+                    ColumnLayout {
+                      id: passwordContent
+                      anchors.fill: parent
+                      anchors.margins: Style.space(12)
+                      spacing: Style.space(7)
+
+                      Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: strings.t("wifi.passwordFor").arg(root.wifiNetworkName(root.selectedWifiNetwork))
+                        color: Commons.Color.foreground
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.body
+                        font.bold: true
+                        elide: Text.ElideRight
+                      }
+
+                      TextField {
+                        Layout.fillWidth: true
+                        placeholderText: strings.t("wifi.password")
+                        echoMode: TextInput.Password
+                        text: root.wifiPassphrase
+                        onTextEdited: root.wifiPassphrase = text
+                        onAccepted: root.submitWifiPassphrase()
+                      }
+
+                      RowLayout {
+                        Layout.fillWidth: true
+
+                        Ui.Button {
+                          Layout.fillWidth: true
+                          text: strings.t("panel.back")
+                          bordered: true
+                          onClicked: {
+                            root.selectedWifiNetwork = null
+                            root.wifiPassphrase = ""
+                          }
+                        }
+
+                        Ui.Button {
+                          Layout.fillWidth: true
+                          text: strings.t("wifi.connect")
+                          bordered: true
+                          enabled: root.wifiPassphrase !== ""
+                          onClicked: root.submitWifiPassphrase()
+                        }
+                      }
+                    }
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.wifiMessageKey !== ""
+                    textFormat: Text.PlainText
+                    text: root.wifiMessageKey === "" ? "" : strings.t(root.wifiMessageKey)
+                    color: Commons.Color.urgent
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
                 }
+              }
 
-                Item { Layout.fillWidth: true }
+              ScrollView {
+                id: bluetoothScroll
+                clip: true
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
-                Text {
-                  textFormat: Text.PlainText
-                  text: root.systemBatteryAvailable
-                    ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
-                    : strings.t("battery.unavailable")
-                  color: root.systemBatteryAvailable
-                    ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
-                    : Commons.Color.muted
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
-                  font.bold: true
-                }
+                ColumnLayout {
+                  width: bluetoothScroll.availableWidth
+                  spacing: Style.space(10)
 
-                Text {
-                  visible: root.systemBatteryAvailable && root.systemBatteryCharging
-                  textFormat: Text.PlainText
-                  text: strings.t("battery.charging")
-                  color: Commons.Color.accent
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
+                  RowLayout {
+                    Layout.fillWidth: true
+
+                    Text {
+                      Layout.fillWidth: true
+                      textFormat: Text.PlainText
+                      text: strings.t("bluetooth.description")
+                      color: Commons.Color.muted
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      wrapMode: Text.WordWrap
+                    }
+
+                    Ui.Button {
+                      text: strings.t(root.bluetoothAdapter && root.bluetoothAdapter.discovering
+                        ? "bluetooth.scanning" : "bluetooth.scan")
+                      bordered: true
+                      enabled: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
+                      onClicked: root.startBluetoothScan()
+                    }
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: !root.bluetoothAdapter || !root.bluetoothAdapter.enabled
+                    textFormat: Text.PlainText
+                    text: strings.t("bluetooth.turnOnToScan")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Repeater {
+                    model: root.bluetoothDevices
+                    delegate: Rectangle {
+                      required property var modelData
+                      Layout.fillWidth: true
+                      implicitHeight: bluetoothRow.implicitHeight + Style.space(20)
+                      radius: Style.cornerRadius
+                      color: root.cardFill
+                      border.width: root.cardBorderWidth
+                      border.color: root.cardBorder
+
+                      RowLayout {
+                        id: bluetoothRow
+                        anchors.fill: parent
+                        anchors.margins: Style.space(10)
+                        spacing: Style.space(8)
+
+                        Text {
+                          textFormat: Text.PlainText
+                          text: "ᛒ"
+                          color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                          font.family: Style.font.family
+                          font.pixelSize: Style.space(24)
+                        }
+
+                        ColumnLayout {
+                          Layout.fillWidth: true
+                          spacing: Style.space(2)
+
+                          Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: String(modelData.name || modelData.deviceName || modelData.address || "")
+                            color: Commons.Color.foreground
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.body
+                            font.bold: true
+                            elide: Text.ElideRight
+                          }
+
+                          Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: strings.t(modelData.pairing ? "bluetooth.pairing"
+                              : (modelData.connected ? "bluetooth.connected"
+                                : (modelData.paired || modelData.bonded || modelData.trusted
+                                  ? "bluetooth.paired" : "bluetooth.available")))
+                            color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.bodySmall
+                            elide: Text.ElideRight
+                          }
+                        }
+
+                        Ui.Button {
+                          text: strings.t(Model.bluetoothAction(modelData) === "pair"
+                            ? "bluetooth.pair"
+                            : (modelData.connected ? "bluetooth.disconnect" : "bluetooth.connect"))
+                          bordered: true
+                          enabled: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
+                            && !bluetoothDeviceProcess.running && !modelData.pairing
+                          onClicked: root.selectBluetoothDevice(modelData)
+                        }
+                      }
+                    }
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.bluetoothAdapter && root.bluetoothAdapter.enabled
+                      && root.bluetoothDevices.length === 0
+                    textFormat: Text.PlainText
+                    text: strings.t(root.bluetoothAdapter && root.bluetoothAdapter.discovering
+                      ? "bluetooth.noDevicesScanning" : "bluetooth.noDevices")
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+
+                  Text {
+                    Layout.fillWidth: true
+                    visible: root.bluetoothMessageKey !== ""
+                    textFormat: Text.PlainText
+                    text: root.bluetoothMessageKey === "" ? "" : strings.t(root.bluetoothMessageKey)
+                    color: Commons.Color.urgent
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
                 }
               }
             }
+
           }
         }
       }
