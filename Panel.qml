@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -43,6 +44,7 @@ Ui.Panel {
 
   readonly property var bluetoothAdapter: Bluetooth.defaultAdapter
   readonly property var audioSink: Pipewire.defaultAudioSink
+  readonly property var systemBattery: UPower.displayDevice
   readonly property var monitors: Hyprland.monitors ? Hyprland.monitors.values : []
   readonly property var wifiDevice: {
     var devices = Networking.devices ? Networking.devices.values : []
@@ -60,6 +62,14 @@ Ui.Panel {
   readonly property color cardBorder: Style.normalBorderFor(
     Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
   readonly property int cardBorderWidth: Style.normalBorderWidth
+  readonly property bool systemBatteryAvailable: !!(systemBattery && systemBattery.isPresent
+    && isFinite(Number(systemBattery.percentage))
+    && Number(systemBattery.percentage) >= 0 && Number(systemBattery.percentage) <= 1)
+  readonly property int systemBatteryPercent: systemBatteryAvailable
+    ? Math.round(Number(systemBattery.percentage) * 100) : -1
+  readonly property bool systemBatteryCharging: !!(systemBattery
+    && (systemBattery.state === UPowerDeviceState.Charging
+      || systemBattery.state === UPowerDeviceState.PendingCharge))
   readonly property var audioSinkOptions: {
     var result = []
     var nodes = Pipewire.nodes ? Pipewire.nodes.values : []
@@ -258,6 +268,12 @@ Ui.Panel {
     if (!phoneToolAvailable) return "phone.unavailable"
     if (availablePhone) return "phone.connected"
     return pairedPhones.length > 0 ? "phone.offline" : "phone.notPaired"
+  }
+
+  function phoneBatteryLabel(battery) {
+    if (!battery || !battery.available) return strings.t("battery.unavailable")
+    var charge = Commons.I18n.formatNumber(battery.charge) + "%"
+    return battery.charging ? charge + " · " + strings.t("battery.charging") : charge
   }
 
   function mergePhoneLists() {
@@ -1107,6 +1123,46 @@ Ui.Panel {
                           onClicked: root.page = "phone"
                         }
                       }
+
+                      RowLayout {
+                        visible: !!root.availablePhone
+                        Layout.fillWidth: true
+                        spacing: Style.space(6)
+
+                        Text {
+                          textFormat: Text.PlainText
+                          text: strings.t("battery.phone")
+                          color: Commons.Color.muted
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Loader {
+                          id: availablePhoneBatteryLoader
+                          active: !!root.availablePhone
+                          source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
+                          visible: false
+                        }
+
+                        Binding {
+                          target: availablePhoneBatteryLoader.item
+                          property: "deviceId"
+                          value: root.availablePhone ? root.availablePhone.id : ""
+                          when: !!availablePhoneBatteryLoader.item
+                        }
+
+                        Text {
+                          textFormat: Text.PlainText
+                          text: root.phoneBatteryLabel(availablePhoneBatteryLoader.item)
+                          color: availablePhoneBatteryLoader.item
+                            && availablePhoneBatteryLoader.item.available
+                            ? Commons.Color.foreground : Commons.Color.muted
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                        }
+                      }
                     }
                   }
 
@@ -1354,6 +1410,44 @@ Ui.Panel {
 
                         RowLayout {
                           Layout.fillWidth: true
+                          spacing: Style.space(6)
+
+                          Text {
+                            textFormat: Text.PlainText
+                            text: strings.t("battery.phone")
+                            color: Commons.Color.muted
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.bodySmall
+                          }
+
+                          Item { Layout.fillWidth: true }
+
+                          Loader {
+                            id: phoneBatteryLoader
+                            active: modelData.available
+                            source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
+                            visible: false
+                          }
+
+                          Binding {
+                            target: phoneBatteryLoader.item
+                            property: "deviceId"
+                            value: modelData.id
+                            when: !!phoneBatteryLoader.item
+                          }
+
+                          Text {
+                            textFormat: Text.PlainText
+                            text: root.phoneBatteryLabel(phoneBatteryLoader.item)
+                            color: phoneBatteryLoader.item && phoneBatteryLoader.item.available
+                              ? Commons.Color.foreground : Commons.Color.muted
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.bodySmall
+                          }
+                        }
+
+                        RowLayout {
+                          Layout.fillWidth: true
 
                           Ui.Button {
                             Layout.fillWidth: true
@@ -1503,6 +1597,53 @@ Ui.Panel {
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
                   }
+                }
+              }
+            }
+
+            Rectangle {
+              Layout.fillWidth: true
+              implicitHeight: Style.space(42)
+              radius: Style.cornerRadius
+              color: root.cardFill
+              border.width: root.cardBorderWidth
+              border.color: root.cardBorder
+
+              RowLayout {
+                anchors.fill: parent
+                anchors.margins: Style.space(10)
+                spacing: Style.space(8)
+
+                Text {
+                  textFormat: Text.PlainText
+                  text: strings.t("battery.laptop")
+                  color: Commons.Color.foreground
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                  textFormat: Text.PlainText
+                  text: root.systemBatteryAvailable
+                    ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
+                    : strings.t("battery.unavailable")
+                  color: root.systemBatteryAvailable
+                    ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
+                    : Commons.Color.muted
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  font.bold: true
+                }
+
+                Text {
+                  visible: root.systemBatteryAvailable && root.systemBatteryCharging
+                  textFormat: Text.PlainText
+                  text: strings.t("battery.charging")
+                  color: Commons.Color.accent
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
                 }
               }
             }

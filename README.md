@@ -45,7 +45,11 @@ remains in the bar layout, remove only that entry from `shell.json`.
   disconnected. Their available types depend on installed NetworkManager
   plugins.
 - KDE Connect devices show pairing/availability status and offer Ping, Ring,
-  and Lock actions when connected.
+  and Lock actions when connected. The phone card shows its battery level
+  when KDE Connect's battery plugin provides one.
+- The drawer footer shows the laptop battery level and charging state through
+  UPower. Missing battery readings are reported as unavailable; no values are
+  estimated.
 - Recent notifications are read from Omarchy's local notification history and
   rendered as plain text; “View all” opens the full-screen history view.
 - Failed commands, invalid notification history, and unavailable services are
