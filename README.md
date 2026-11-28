@@ -4,6 +4,11 @@ A compact Omarchy bar widget for quick Wi-Fi, Bluetooth, audio, Night Light,
 and Do Not Disturb controls. It uses Omarchy's Quickshell APIs and commands
 and does not start a second shell process.
 
+## Contributor guidance
+
+See [.agents/skills/omarchy-plugin-dev/SKILL.md](./.agents/skills/omarchy-plugin-dev/SKILL.md)
+for the project-specific plugin workflow and references.
+
 ## Install
 
 Copy this folder to
