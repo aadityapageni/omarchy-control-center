@@ -1,5 +1,47 @@
 .pragma library
 
+function uniqueMediaPlayers(players) {
+  var rows = []
+  var hasVlcInstance = false
+  for (var i = 0; players && i < players.length; i++) {
+    var player = players[i]
+    if (!player) continue
+    rows.push(player)
+    if (/(^|\.)vlc\.instance\d+$/i.test(String(player.dbusName || "")))
+      hasVlcInstance = true
+  }
+  return rows.filter(function(player) {
+    return !(hasVlcInstance && /(^|\.)vlc$/i.test(String(player.dbusName || "")))
+  })
+}
+
+function wifiSignalPercent(strength) {
+  if (typeof strength !== "number" || !isFinite(strength)) return null
+  return Math.round(Math.max(0, Math.min(1, strength)) * 100)
+}
+
+function activeAudioStreams(raw) {
+  var streams
+  try {
+    streams = JSON.parse(raw)
+  } catch (error) {
+    return null
+  }
+  if (!Array.isArray(streams)) return null
+  var rows = []
+  for (var i = 0; i < streams.length; i++) {
+    var stream = streams[i]
+    if (!stream || stream.corked !== false || !stream.properties) continue
+    var title = String(stream.properties["media.name"] || "").trim().slice(0, 512)
+    if (!title) continue
+    rows.push({
+      title: title,
+      application: String(stream.properties["application.name"] || "").trim().slice(0, 128)
+    })
+  }
+  return rows
+}
+
 function clampPercent(value) {
   if (value === null || value === undefined || String(value).trim() === "") return null
   var number = Number(value)

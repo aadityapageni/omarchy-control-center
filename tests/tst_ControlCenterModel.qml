@@ -5,6 +5,51 @@ import "../ControlCenterModel.js" as Model
 TestCase {
   name: "ControlCenterModel"
 
+  property list<QtObject> playerList: [
+    QtObject { property string dbusName: "org.mpris.MediaPlayer2.firefox.instance_1" },
+    QtObject { property string dbusName: "org.mpris.MediaPlayer2.vlc" },
+    QtObject { property string dbusName: "org.mpris.MediaPlayer2.vlc.instance123" }
+  ]
+
+  function test_wifi_signal_percent() {
+    compare(Model.wifiSignalPercent(0), 0)
+    compare(Model.wifiSignalPercent(0.876), 88)
+    compare(Model.wifiSignalPercent(2), 100)
+    compare(Model.wifiSignalPercent(-1), 0)
+    compare(Model.wifiSignalPercent(undefined), null)
+    compare(Model.wifiSignalPercent(null), null)
+    compare(Model.wifiSignalPercent(NaN), null)
+    compare(Model.wifiSignalPercent(Infinity), null)
+  }
+
+  function test_active_audio_streams() {
+    var json = JSON.stringify([
+      { corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },
+      { corked: true, properties: { "application.name": "Zen", "media.name": "Paused" } },
+      { corked: false, properties: { "application.name": "Zen", "media.name": "Second video" } }
+    ])
+    compare(Model.activeAudioStreams(json), [
+      { application: "Zen", title: "First video" },
+      { application: "Zen", title: "Second video" }
+    ])
+    compare(Model.activeAudioStreams("invalid"), null)
+    compare(Model.activeAudioStreams("{}"), null)
+  }
+
+  function test_media_vlc_alias_does_not_duplicate_instances() {
+    var alias = { dbusName: "org.mpris.MediaPlayer2.vlc" }
+    var first = { dbusName: "org.mpris.MediaPlayer2.vlc.instance123" }
+    var second = { dbusName: "org.mpris.MediaPlayer2.vlc.instance456" }
+    var other = { dbusName: "org.mpris.MediaPlayer2.firefox.instance_1" }
+    compare(Model.uniqueMediaPlayers([alias, first, second, other]), [first, second, other])
+    compare(Model.uniqueMediaPlayers([alias, other]), [alias, other])
+    verify(!Array.isArray(playerList))
+    var result = Model.uniqueMediaPlayers(playerList)
+    compare(result.length, 2)
+    compare(result[0].dbusName, playerList[0].dbusName)
+    compare(result[1].dbusName, playerList[2].dbusName)
+  }
+
   function test_brightness_uses_omarchy_command_and_clamps() {
     compare(Model.brightnessCommand("eDP-1", 142), [
       "omarchy", "brightness", "display", "--no-osd", "--monitor", "eDP-1", "100%"

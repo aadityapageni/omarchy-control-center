@@ -1,0 +1,77 @@
+import QtQuick
+import QtTest
+import ".."
+
+TestCase {
+  name: "MediaPlayers"
+  when: windowShown
+  visible: true
+  width: 400
+  height: 500
+
+  Component {
+    id: playersComponent
+    MediaPlayers {
+      width: 360
+      height: implicitHeight
+      maxHeight: 500
+    }
+  }
+
+  function visibleCards(cards) {
+    return Array.prototype.filter.call(cards.visibleChildren, function(child) {
+      return child.player !== undefined
+    })
+  }
+
+  function test_multiple_players_and_overflow() {
+    var view = createTemporaryObject(playersComponent, this)
+    verify(view !== null)
+    view.players = [
+      { dbusName: "first", identity: "First", trackTitle: "Track one", canGoPrevious: true, canTogglePlaying: true, canGoNext: true },
+      { dbusName: "second", identity: "Second", trackTitle: "Track two", canGoPrevious: true, canTogglePlaying: true, canGoNext: true }
+    ]
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() { return visibleCards(cards).length === 2 })
+    verify(view.visible)
+    tryVerify(function() { return view.contentHeight > visibleCards(cards)[0].implicitHeight })
+    verify(view.implicitHeight === view.contentHeight)
+
+    view.maxHeight = 75
+    tryCompare(view, "implicitHeight", 75)
+    verify(view.contentHeight > view.implicitHeight)
+
+    view.players = [
+      { dbusName: "first", trackTitle: "One", canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
+      { dbusName: "second", identity: "Untitled player", isPlaying: true, canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
+      { dbusName: "third", trackTitle: "Three", canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
+      { dbusName: "fourth", trackTitle: "Four", canGoPrevious: false, canTogglePlaying: false, canGoNext: false }
+    ]
+    tryVerify(function() { return visibleCards(cards).length === 4 })
+    view.contentItem.contentY = view.contentHeight - view.height
+    verify(view.contentItem.contentY > 0)
+
+    view.players = [
+      { dbusName: "first", identity: "First", trackArtist: "Artist only", canGoPrevious: false, canTogglePlaying: true, canGoNext: false },
+      { dbusName: "org.mpris.MediaPlayer2.playerctld", trackTitle: "Proxy", canGoPrevious: false, canTogglePlaying: false, canGoNext: false }
+    ]
+    tryVerify(function() { return visibleCards(cards).length === 1 })
+    compare(visibleCards(cards)[0].artist, "Artist only")
+  }
+
+  function test_multiple_active_streams_are_listed() {
+    var view = createTemporaryObject(playersComponent, this)
+    view.strings = { t: function(key) { return key } }
+    view.streams = [
+      { application: "Zen", title: "Video one" },
+      { application: "Zen", title: "Video two" }
+    ]
+    tryVerify(function() { return view.visible && view.contentHeight > 0 })
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() {
+      return cards.visibleChildren.filter(function(child) {
+        return child.modelData !== undefined
+      }).length === 2
+    })
+  }
+}

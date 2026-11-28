@@ -55,6 +55,8 @@ Ui.Panel {
   property string pendingBluetoothAction: ""
   property bool notificationHistoryAvailable: true
   property var notificationRows: []
+  property var activeAudioStreams: []
+  property bool audioStreamsUnavailable: false
   property bool audioOutputMenuOpen: false
   property bool sliderDragging: false
   property var selectedWifiNetwork: null
@@ -148,8 +150,6 @@ Ui.Panel {
     if (page === "vpn") return strings.t("page.vpn")
     if (page === "phone") return strings.t("page.phone")
     if (page === "notifications") return strings.t("page.notifications")
-    if (page === "wifi") return strings.t("page.wifi")
-    if (page === "bluetooth") return strings.t("page.bluetooth")
     return strings.t("panel.title")
   }
 
@@ -638,6 +638,8 @@ Ui.Panel {
     if (page !== "bluetooth") stopBluetoothScan()
     if (page === "wifi") wifiMessageKey = ""
     if (page === "bluetooth") bluetoothMessageKey = ""
+    if (page === "wifi" || page === "bluetooth") connectivityPopup.open()
+    else connectivityPopup.close()
     if (page === "phone" && opened) {
       Qt.callLater(function() {
         if (root.opened && root.page === "phone") {
@@ -719,6 +721,31 @@ Ui.Panel {
     id: audioDeviceProcess
     onExited: function(exitCode) {
       if (exitCode !== 0) root.errorKey = "error.audioOutput"
+    }
+  }
+
+  Timer {
+    interval: 3000
+    repeat: true
+    triggeredOnStart: true
+    running: root.opened && root.page === "home"
+    onTriggered: if (!audioStreamsProcess.running) audioStreamsProcess.running = true
+  }
+
+  Process {
+    id: audioStreamsProcess
+    command: ["timeout", "3", "pactl", "-f", "json", "list", "sink-inputs"]
+    stdout: StdioCollector { id: audioStreamsOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      var rows = exitCode === 0 ? Model.activeAudioStreams(audioStreamsOutput.text) : null
+      root.audioStreamsUnavailable = rows === null
+      var next = rows === null ? [] : rows
+      if (JSON.stringify(root.activeAudioStreams) !== JSON.stringify(next))
+        root.activeAudioStreams = next
+    }
+    function onErrorOccurred(error) {
+      root.audioStreamsUnavailable = true
+      root.activeAudioStreams = []
     }
   }
 
@@ -1020,7 +1047,10 @@ Ui.Panel {
       sequence: "Escape"
       context: Qt.WindowShortcut
       enabled: root.opened
-      onActivated: root.close()
+      onActivated: {
+        if (root.page === "wifi" || root.page === "bluetooth") root.page = "home"
+        else root.close()
+      }
     }
 
     Shortcut {
@@ -1165,7 +1195,7 @@ Ui.Panel {
               spacing: Style.space(8)
 
               IconButton {
-                visible: root.page !== "home"
+                visible: root.page !== "home" && root.page !== "wifi" && root.page !== "bluetooth"
                 glyph: Commons.I18n.rightToLeft ? "\uf105" : "\uf104"
                 onClicked: root.page = "home"
               }
@@ -1193,9 +1223,7 @@ Ui.Panel {
               Layout.fillHeight: true
               currentIndex: root.page === "vpn" ? 1
                 : root.page === "phone" ? 2
-                : root.page === "notifications" ? 3
-                : root.page === "wifi" ? 4
-                : root.page === "bluetooth" ? 5 : 0
+                : root.page === "notifications" ? 3 : 0
 
               ColumnLayout {
                 id: homePage
@@ -1541,14 +1569,15 @@ Ui.Panel {
                   }
                 }
 
-                Repeater {
-                  model: Mpris.players ? Mpris.players.values : []
-                  delegate: MediaCard {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    player: modelData
-                    baseFill: root.cardFill
-                  }
+                MediaPlayers {
+                  Layout.fillWidth: true
+                  Layout.preferredHeight: implicitHeight
+                  players: Model.uniqueMediaPlayers(Mpris.players ? Mpris.players.values : [])
+                  streams: root.activeAudioStreams
+                  strings: strings
+                  streamsUnavailable: root.audioStreamsUnavailable
+                  cardFill: root.cardFill
+                  maxHeight: Math.max(0, homePage.height * 0.3)
                 }
 
                 RowLayout {
@@ -1624,72 +1653,83 @@ Ui.Panel {
                   border.width: root.cardBorderWidth
                   border.color: root.cardBorder
 
-                  RowLayout {
+                  ColumnLayout {
                     id: batteryContent
                     anchors.fill: parent
                     anchors.margins: Style.space(12)
                     spacing: Style.space(10)
 
-                    Rectangle {
-                      Layout.preferredWidth: Style.space(36)
-                      Layout.preferredHeight: Style.space(36)
-                      radius: width / 2
-                      color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
-                                     Commons.Color.foreground.b, 0.1)
-
-                      Text {
-                        anchors.centerIn: parent
-                        textFormat: Text.PlainText
-                        text: root.systemBatteryCharging ? "\uf0e7"
-                          : root.systemBatteryPercent > 85 ? "\uf240"
-                          : root.systemBatteryPercent > 60 ? "\uf241"
-                          : root.systemBatteryPercent > 35 ? "\uf242"
-                          : root.systemBatteryPercent > 10 ? "\uf243" : "\uf244"
-                        color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
-                          ? Commons.Color.urgent : Commons.Color.accent
-                        font.family: "CaskaydiaMono Nerd Font"
-                        font.pixelSize: Style.space(18)
-                      }
-                    }
-
-                    ColumnLayout {
+                    RowLayout {
                       Layout.fillWidth: true
-                      spacing: Style.space(2)
+                      spacing: Style.space(10)
+
+                      Rectangle {
+                        Layout.preferredWidth: Style.space(36)
+                        Layout.preferredHeight: Style.space(36)
+                        radius: width / 2
+                        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
+                                       Commons.Color.foreground.b, 0.1)
+
+                        Text {
+                          anchors.centerIn: parent
+                          textFormat: Text.PlainText
+                          text: root.systemBatteryCharging ? "\uf0e7"
+                            : root.systemBatteryPercent > 85 ? "\uf240"
+                            : root.systemBatteryPercent > 60 ? "\uf241"
+                            : root.systemBatteryPercent > 35 ? "\uf242"
+                            : root.systemBatteryPercent > 10 ? "\uf243" : "\uf244"
+                          color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
+                            ? Commons.Color.urgent : Commons.Color.accent
+                          font.family: "CaskaydiaMono Nerd Font"
+                          font.pixelSize: Style.space(18)
+                        }
+                      }
+
+                      ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.space(2)
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: strings.t("battery.laptop")
+                          color: Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.body
+                          font.bold: true
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: root.batteryStatusLabel()
+                          color: root.systemBatteryDischarging
+                            ? Commons.Color.foreground : Commons.Color.accent
+                          opacity: root.systemBatteryDischarging ? 0.7 : 1
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          wrapMode: Text.WordWrap
+                        }
+                      }
 
                       Text {
-                        Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        text: strings.t("battery.laptop")
-                        color: Commons.Color.foreground
+                        text: root.systemBatteryAvailable
+                          ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
+                          : strings.t("battery.unavailable")
+                        color: root.systemBatteryAvailable
+                          ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
+                          : Commons.Color.muted
                         font.family: Style.font.family
-                        font.pixelSize: Style.font.body
+                        font.pixelSize: Style.font.subtitle
                         font.bold: true
                       }
-
-                      Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: root.batteryStatusLabel()
-                        color: root.systemBatteryDischarging
-                          ? Commons.Color.foreground : Commons.Color.accent
-                        opacity: root.systemBatteryDischarging ? 0.7 : 1
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.bodySmall
-                        wrapMode: Text.WordWrap
-                      }
                     }
 
-                    Text {
-                      textFormat: Text.PlainText
-                      text: root.systemBatteryAvailable
-                        ? Commons.I18n.formatNumber(root.systemBatteryPercent) + "%"
-                        : strings.t("battery.unavailable")
-                      color: root.systemBatteryAvailable
-                        ? root.systemBatteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.foreground
-                        : Commons.Color.muted
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.subtitle
-                      font.bold: true
+                    SystemMetrics {
+                      Layout.fillWidth: true
+                      active: root.opened && root.page === "home"
+                      strings: strings
                     }
                   }
                 }
@@ -2194,6 +2234,18 @@ Ui.Panel {
                 }
               }
 
+
+            }
+          }
+
+          ConnectivityPopup {
+            id: connectivityPopup
+            parent: drawer
+            title: strings.t(root.page === "bluetooth" ? "page.bluetooth" : "page.wifi")
+            currentIndex: root.page === "bluetooth" ? 1 : 0
+            onClosed: {
+              if (root.page === "wifi" || root.page === "bluetooth") root.page = "home"
+            }
               ScrollView {
                 id: wifiScroll
                 clip: true
@@ -2297,6 +2349,10 @@ Ui.Panel {
                             textFormat: Text.PlainText
                             text: strings.t(modelData.connected ? "wifi.connected"
                               : (modelData.known ? "wifi.saved" : "wifi.available"))
+                              + " · " + strings.t("wifi.signal").arg(
+                                Model.wifiSignalPercent(modelData.signalStrength) === null
+                                  ? "—" : Commons.I18n.formatNumber(
+                                    Model.wifiSignalPercent(modelData.signalStrength)) + "%")
                             color: modelData.connected ? Commons.Color.accent : Commons.Color.muted
                             font.family: Style.font.family
                             font.pixelSize: Style.font.bodySmall
@@ -2541,8 +2597,6 @@ Ui.Panel {
                   }
                 }
               }
-            }
-
           }
         }
       }

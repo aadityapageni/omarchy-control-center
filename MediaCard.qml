@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
-import Quickshell.Services.Mpris
 import qs.Commons as Commons
 import qs.Commons
 
@@ -18,7 +17,7 @@ Rectangle {
   readonly property bool isProxy: !!player && String(player.dbusName || "").indexOf("playerctld") >= 0
   readonly property bool hasArt: artUrl !== "" && art.status === Image.Ready
 
-  visible: !!player && !isProxy && title !== ""
+  visible: !!player && !isProxy && (title !== "" || artist !== "" || artUrl !== "" || player.isPlaying)
   implicitHeight: content.implicitHeight + Style.space(24)
   radius: Math.max(Style.cornerRadius, Style.space(14))
   color: root.baseFill
@@ -149,7 +148,7 @@ Rectangle {
       Text {
         Layout.fillWidth: true
         textFormat: Text.PlainText
-        text: root.title
+        text: root.title !== "" ? root.title : root.player ? String(root.player.identity || "") : ""
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body

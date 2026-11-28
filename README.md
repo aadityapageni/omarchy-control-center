@@ -38,12 +38,20 @@ remains in the bar layout, remove only that entry from `shell.json`.
 ## Controls
 
 - Wi-Fi and Bluetooth show their live radio state.
-- Wi-Fi networks and Bluetooth devices can be selected from dedicated lists.
+- Wi-Fi networks and Bluetooth devices can be selected from popups inside the
+  drawer without leaving the main controls. Available Wi-Fi networks show their
+  signal strength as a percentage when reported.
   Secured personal Wi-Fi networks prompt for a passphrase; enterprise networks
   remain managed by Omarchy's Network panel.
 - Each detected display gets its own brightness slider. Unsupported displays
   report that brightness is unavailable.
 - Audio controls adjust volume, mute state, and the selected output device.
+- Media controls show each player exposed over MPRIS, with artwork and
+  playback controls. The media area scrolls when several players are present.
+  Active audio streams are also listed individually using `pactl`, even when
+  a browser exposes multiple tabs as one MPRIS player. Stream rows cannot
+  supply separate artwork or playback controls; muted or silent videos without
+  an active audio stream cannot be discovered this way.
 - VPN and WireGuard profiles discovered by NetworkManager can be connected or
   disconnected. Their available types depend on installed NetworkManager
   plugins.
@@ -53,9 +61,12 @@ remains in the bar layout, remove only that entry from `shell.json`.
   Android screen mirroring uses `scrcpy` over Wi‑Fi: the phone is located through KDE Connect's
   connections and reached with `adb connect` (Wireless debugging paired once from the phone page with a code, or `adb tcpip 5555` via the
   "Set up Wi‑Fi" button after one USB connection). Already authorized USB devices work too.
-- Laptop battery status is shown above quick settings through UPower. While
+- Laptop battery status is shown at the bottom through UPower. While
   discharging, the panel displays UPower's remaining-time estimate when
   available; it does not invent an estimate when the service has none.
+- The footer shows CPU and RAM usage, CPU package temperature, and free space
+  for `/` and `/home`. Temperature uses `sensors` (lm_sensors); unavailable
+  readings are shown as a dash.
 - Recent notifications are read from Omarchy's local notification history and
   rendered as plain text; “View all” opens the full history in the drawer.
 - Failed commands, invalid notification history, and unavailable services are
@@ -69,5 +80,6 @@ to English for languages without a plugin catalog yet.
 Run the focused QML model tests with:
 
 ```sh
-QT_QPA_PLATFORM=offscreen qmltestrunner -input tests
+QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$PWD/tests/imports" \
+  /usr/lib/qt6/bin/qmltestrunner -input tests
 ```

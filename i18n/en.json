@@ -118,5 +118,13 @@
   "phone.pairEndpoint": "Address (IP:port)",
   "phone.pairCode": "6-digit pairing code",
   "phone.pairInvalid": "Enter the phone's address and the 6-digit pairing code.",
-  "phone.pairFailed": "Pairing failed. Check the code and that the pairing dialog is still open on the phone."
+  "phone.pairFailed": "Pairing failed. Check the code and that the pairing dialog is still open on the phone.",
+  "metrics.cpu": "CPU",
+  "metrics.temperature": "Temp",
+  "metrics.memory": "RAM",
+  "metrics.root": "/ free",
+  "metrics.home": "Home",
+  "wifi.signal": "Signal %1",
+  "media.activeStreams": "Playing audio streams",
+  "media.streamsUnavailable": "Audio stream information is unavailable."
 }
