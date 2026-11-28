@@ -69,9 +69,8 @@ Ui.Panel {
   readonly property bool audioMuted: audioAvailable ? audioSink.audio.muted : true
   readonly property color cardFill: Style.normalFillFor(
     Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
-  readonly property color cardBorder: Style.normalBorderFor(
-    Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
-  readonly property int cardBorderWidth: Style.normalBorderWidth
+  readonly property color cardBorder: "transparent"
+  readonly property int cardBorderWidth: 0
   readonly property bool systemBatteryAvailable: !!(systemBattery && systemBattery.isPresent
     && isFinite(Number(systemBattery.percentage))
     && Number(systemBattery.percentage) >= 0 && Number(systemBattery.percentage) <= 1)
@@ -909,7 +908,6 @@ Ui.Panel {
               Ui.Button {
                 visible: root.page !== "home"
                 text: strings.t("panel.back")
-                bordered: true
                 onClicked: root.page = "home"
               }
 
@@ -943,7 +941,6 @@ Ui.Panel {
 
               Ui.Button {
                 text: strings.t("panel.close")
-                bordered: true
                 onClicked: root.close()
               }
             }
@@ -1047,7 +1044,6 @@ Ui.Panel {
                         Ui.Button {
                           Layout.fillWidth: true
                           text: strings.t("wifi.select")
-                          bordered: true
                           enabled: root.wifiAvailable
                           onClicked: {
                             root.page = "wifi"
@@ -1058,7 +1054,6 @@ Ui.Panel {
                         Ui.Button {
                           Layout.fillWidth: true
                           text: strings.t("bluetooth.select")
-                          bordered: true
                           enabled: !!root.bluetoothAdapter
                           onClicked: {
                             root.page = "bluetooth"
@@ -1159,7 +1154,6 @@ Ui.Panel {
 
                         Ui.Button {
                           text: root.audioMuted ? strings.t("audio.unmute") : strings.t("audio.mute")
-                          bordered: true
                           enabled: root.audioAvailable
                           onClicked: if (root.audioAvailable)
                             root.audioSink.audio.muted = !root.audioMuted
@@ -1186,7 +1180,6 @@ Ui.Panel {
                           : strings.t("audio.noOutputs")
                         fontSize: Style.font.bodySmall
                         leftAlign: true
-                        bordered: true
                         enabled: root.audioSinkOptions.length > 0 && !audioDeviceProcess.running
                         onClicked: root.audioOutputMenuOpen = !root.audioOutputMenuOpen
                       }
@@ -1205,7 +1198,6 @@ Ui.Panel {
                             text: modelData.label
                             fontSize: Style.font.bodySmall
                             leftAlign: true
-                            bordered: true
                             active: index === root.audioSinkIndex
                             enabled: !audioDeviceProcess.running
                             onClicked: {
@@ -1334,7 +1326,6 @@ Ui.Panel {
 
                           Ui.Button {
                             text: strings.t("phone.mirror")
-                            bordered: true
                             onClicked: {
                               root.page = "phone"
                               root.refreshPhoneMirrors()
@@ -1343,7 +1334,6 @@ Ui.Panel {
 
                           Ui.Button {
                             text: strings.t("panel.more")
-                            bordered: true
                             onClicked: {
                               root.page = "phone"
                               root.refreshPhoneMirrors()
@@ -1424,7 +1414,6 @@ Ui.Panel {
 
                         Ui.Button {
                           text: strings.t("panel.viewAll")
-                          bordered: true
                           onClicked: root.page = "notifications"
                         }
                       }
@@ -1626,7 +1615,6 @@ Ui.Panel {
 
                         Ui.Button {
                           text: strings.t("panel.refresh")
-                          bordered: true
                           enabled: !phoneMirrorListProcess.running
                           onClicked: root.refreshPhoneMirrors()
                         }
@@ -1660,7 +1648,6 @@ Ui.Panel {
 
                           Ui.Button {
                             text: strings.t("phone.mirror")
-                            bordered: true
                             enabled: !phoneMirrorProcess.running
                             onClicked: root.mirrorPhone(modelData.serial)
                           }
@@ -1716,14 +1703,12 @@ Ui.Panel {
 
                     Ui.Button {
                       text: strings.t("phone.find")
-                      bordered: true
                       enabled: !phoneRefreshProcess.running
                       onClicked: root.discoverPhones()
                     }
 
                     Ui.Button {
                       text: strings.t("phone.pairingSettings")
-                      bordered: true
                       enabled: !kdeconnectAppProcess.running
                       onClicked: root.openKdeConnect()
                     }
@@ -1818,7 +1803,6 @@ Ui.Panel {
                             Layout.fillWidth: true
                             visible: !modelData.paired
                             text: strings.t("phone.pair")
-                            bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
                             onClicked: root.runPhoneAction(modelData.id, "pair")
                           }
@@ -1827,7 +1811,6 @@ Ui.Panel {
                             Layout.fillWidth: true
                             visible: modelData.paired
                             text: strings.t("phone.ping")
-                            bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
                             onClicked: root.runPhoneAction(modelData.id, "ping")
                           }
@@ -1836,7 +1819,6 @@ Ui.Panel {
                             Layout.fillWidth: true
                             visible: modelData.paired
                             text: strings.t("phone.ring")
-                            bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
                             onClicked: root.runPhoneAction(modelData.id, "ring")
                           }
@@ -1845,7 +1827,6 @@ Ui.Panel {
                             Layout.fillWidth: true
                             visible: modelData.paired
                             text: strings.t("phone.lock")
-                            bordered: true
                             enabled: modelData.available && !phoneActionProcess.running
                             onClicked: root.runPhoneAction(modelData.id, "lock")
                           }
@@ -2001,7 +1982,6 @@ Ui.Panel {
 
                     Ui.Button {
                       text: strings.t("panel.refresh")
-                      bordered: true
                       enabled: root.wifiAvailable && Networking.wifiEnabled
                       onClicked: root.startWifiScan()
                     }
@@ -2090,7 +2070,6 @@ Ui.Panel {
 
                         Ui.Button {
                           text: strings.t(modelData.connected ? "wifi.disconnect" : "wifi.connect")
-                          bordered: true
                           enabled: !modelData.stateChanging
                           onClicked: root.selectWifiNetwork(modelData)
                         }
@@ -2163,7 +2142,6 @@ Ui.Panel {
                         Ui.Button {
                           Layout.fillWidth: true
                           text: strings.t("panel.back")
-                          bordered: true
                           onClicked: {
                             root.selectedWifiNetwork = null
                             root.wifiPassphrase = ""
@@ -2173,7 +2151,6 @@ Ui.Panel {
                         Ui.Button {
                           Layout.fillWidth: true
                           text: strings.t("wifi.connect")
-                          bordered: true
                           enabled: root.wifiPassphrase !== ""
                           onClicked: root.submitWifiPassphrase()
                         }
@@ -2219,7 +2196,6 @@ Ui.Panel {
                     Ui.Button {
                       text: strings.t(root.bluetoothAdapter && root.bluetoothAdapter.discovering
                         ? "bluetooth.scanning" : "bluetooth.scan")
-                      bordered: true
                       enabled: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
                       onClicked: root.startBluetoothScan()
                     }
@@ -2294,7 +2270,6 @@ Ui.Panel {
                           text: strings.t(Model.bluetoothAction(modelData) === "pair"
                             ? "bluetooth.pair"
                             : (modelData.connected ? "bluetooth.disconnect" : "bluetooth.connect"))
-                          bordered: true
                           enabled: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
                             && !bluetoothDeviceProcess.running && !modelData.pairing
                           onClicked: root.selectBluetoothDevice(modelData)

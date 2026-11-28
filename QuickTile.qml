@@ -27,11 +27,9 @@ Controls.Button {
           ? Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent)
           : Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
     radius: Style.cornerRadius
-    borderSpec: Border.controlSpec(
-      root.active ? "selected" : (root.hovered ? "hover-cursor" : "normal"),
-      Commons.Color.foreground,
-      Commons.Color.accent
-    )
+    borderSpec: root.activeFocus
+      ? Border.controlSpec("focus", Commons.Color.foreground, Commons.Color.accent)
+      : Border.none()
   }
 
   contentItem: RowLayout {
