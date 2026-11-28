@@ -107,10 +107,16 @@
   "phone.mirrorWifi": "Mirror over Wi‑Fi",
   "phone.mirrorSetupWifi": "Set up Wi‑Fi",
   "phone.mirrorConnecting": "Looking for your phone on the network…",
-  "phone.mirrorWifiFailed": "No phone found over Wi‑Fi. Turn on Wireless debugging on the phone (Developer options) and pair it once, or connect USB and choose Set up Wi‑Fi.",
+  "phone.mirrorWifiFailed": "No phone found over Wi‑Fi. Turn on Wireless debugging on the phone (Developer options). The first time, open the phone page (›) and choose Pair Wireless debugging.",
   "phone.mirrorSetupFailed": "Could not switch the phone to Wi‑Fi debugging. Check the USB connection and approve the prompt.",
   "bluetooth.working": "Working…",
   "bluetooth.connectFailed": "Could not connect. Make sure the device is on, in range, and in pairing mode.",
   "phone.openPage": "Phone details",
-  "phone.mirrorApprove": "Approve the USB debugging prompt on your phone (choose Always allow), then tap Mirror again."
+  "phone.mirrorApprove": "Approve the USB debugging prompt on your phone (choose Always allow), then tap Mirror again.",
+  "phone.pairWithCode": "Pair Wireless debugging…",
+  "phone.pairHelp": "On the phone: Developer options › Wireless debugging › Pair device with pairing code. Enter the code shown there.",
+  "phone.pairEndpoint": "Address (IP:port)",
+  "phone.pairCode": "6-digit pairing code",
+  "phone.pairInvalid": "Enter the phone's address and the 6-digit pairing code.",
+  "phone.pairFailed": "Pairing failed. Check the code and that the pairing dialog is still open on the phone."
 }

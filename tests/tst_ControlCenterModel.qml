@@ -80,10 +80,11 @@ TestCase {
       + "adb-Y\t_adb._tcp\t192.168.1.200:5555\nadb-Z\t_adb-tls-connect._tcp\t192.168.1.201:40000\n")
     compare(mdns.length, 3)
     compare(Model.wirelessAdbTargets(peers, mdns), [
-      "192.168.1.64:37123", "192.168.1.201:40000", "192.168.1.200:5555",
-      "192.168.1.183:5555", "192.168.1.64:5555"
+      "192.168.1.64:37123", "192.168.1.183:5555", "192.168.1.64:5555"
     ])
-    compare(Model.wirelessAdbTargets([], mdns).length, 3)
+    compare(Model.wirelessAdbTargets([], mdns), [
+      "192.168.1.64:37123", "192.168.1.201:40000"
+    ])
   }
 
   function test_adb_connect_output_is_classified() {
@@ -95,5 +96,22 @@ TestCase {
   function test_adb_approval_prompt_is_detected() {
     verify(Model.adbNeedsApproval("failed to authenticate to 192.168.1.184:5555"))
     verify(!Model.adbNeedsApproval("failed to connect to '192.168.1.64:5555'"))
+  }
+
+  function test_adb_device_state_is_read_per_serial() {
+    var raw = "List of devices attached\n10.0.0.2:5555\tunauthorized\n10.0.0.3:5555\tdevice\n"
+    compare(Model.adbDeviceState(raw, "10.0.0.2:5555"), "unauthorized")
+    compare(Model.adbDeviceState(raw, "10.0.0.3:5555"), "device")
+    compare(Model.adbDeviceState(raw, "10.0.0.9:5555"), "")
+  }
+
+  function test_adb_pairing_endpoint_and_result_are_parsed() {
+    compare(Model.parseAdbPairing(
+      "x\t_adb-tls-connect._tcp\t10.0.0.5:4000\ny\t_adb-tls-pairing._tcp\t10.0.0.5:41234\n"), "10.0.0.5:41234")
+    compare(Model.parseAdbPairing("nothing here"), null)
+    verify(Model.adbPairSucceeded("Successfully paired to 10.0.0.5:41234 [guid=adb-x]"))
+    verify(!Model.adbPairSucceeded("Failed: Wrong password or connection was dropped."))
+    verify(Model.isAdbEndpoint("10.0.0.5:41234"))
+    verify(!Model.isAdbEndpoint("10.0.0.5; rm"))
   }
 }

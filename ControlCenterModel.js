@@ -154,25 +154,30 @@ function parseAdbMdns(raw) {
   return rows
 }
 
-// Addresses to try with `adb connect`, best first: advertised endpoints of
-// phones KDE Connect knows, then any other advertised endpoint, then the
-// classic tcpip port on known peers.
+// Addresses to try with `adb connect`. Only phones KDE Connect is talking to
+// qualify, so other adb-capable gadgets on the network (TVs, smart displays)
+// are never touched; without any KDE Connect peer, only Wireless debugging
+// endpoints are tried.
 function wirelessAdbTargets(peers, mdnsRows) {
   var targets = []
   function add(target) { if (targets.indexOf(target) < 0) targets.push(target) }
-  function addRows(wantKnown, wantTls) {
-    for (var i = 0; i < mdnsRows.length; i++) {
-      var row = mdnsRows[i]
-      if ((peers.indexOf(row.ip) >= 0) === wantKnown && row.tls === wantTls)
-        add(row.ip + ":" + row.port)
-    }
+  for (var i = 0; i < mdnsRows.length; i++) {
+    var row = mdnsRows[i]
+    var known = peers.indexOf(row.ip) >= 0
+    if (known || (peers.length === 0 && row.tls)) add(row.ip + ":" + row.port)
   }
-  addRows(true, true)
-  addRows(true, false)
-  addRows(false, true)
-  addRows(false, false)
   for (var j = 0; j < peers.length; j++) add(peers[j] + ":5555")
   return targets
+}
+
+// State column ("device", "unauthorized", ...) of one serial in `adb devices`.
+function adbDeviceState(raw, serial) {
+  var lines = String(raw || "").split("\n")
+  for (var i = 0; i < lines.length; i++) {
+    var fields = lines[i].trim().split(/\s+/)
+    if (fields.length >= 2 && fields[0] === serial) return fields[1]
+  }
+  return ""
 }
 
 function adbConnectSucceeded(raw) {
@@ -181,4 +186,20 @@ function adbConnectSucceeded(raw) {
 
 function adbNeedsApproval(raw) {
   return /failed to authenticate|unauthorized/i.test(String(raw || ""))
+}
+
+// The pairing endpoint the phone advertises while "Pair device with pairing code" is open.
+function parseAdbPairing(raw) {
+  var text = String(raw || "")
+  if (text.length > 32768) return null
+  var match = /_adb-tls-pairing\._tcp\s+(\d{1,3}(?:\.\d{1,3}){3}:\d{2,5})\s*$/m.exec(text)
+  return match ? match[1] : null
+}
+
+function adbPairSucceeded(raw) {
+  return /Successfully paired/i.test(String(raw || ""))
+}
+
+function isAdbEndpoint(value) {
+  return /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(String(value || ""))
 }

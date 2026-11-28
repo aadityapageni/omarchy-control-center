@@ -51,7 +51,7 @@ remains in the bar layout, remove only that entry from `shell.json`.
   device in KDE Connect, and use Ping, Ring, and Lock when connected. The phone
   card shows its battery level when KDE Connect's battery plugin provides one.
   Android screen mirroring uses `scrcpy` over Wi‑Fi: the phone is located through KDE Connect's
-  connections and reached with `adb connect` (Wireless debugging, or `adb tcpip 5555` via the
+  connections and reached with `adb connect` (Wireless debugging paired once from the phone page with a code, or `adb tcpip 5555` via the
   "Set up Wi‑Fi" button after one USB connection). Already authorized USB devices work too.
 - Laptop battery status is shown above quick settings through UPower. While
   discharging, the panel displays UPower's remaining-time estimate when

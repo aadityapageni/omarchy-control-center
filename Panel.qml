@@ -45,6 +45,11 @@ Ui.Panel {
   property var wifiMirrorTargets: []
   property int wifiMirrorIndex: 0
   property string pendingWifiSetupSerial: ""
+  property bool pairingFormOpen: false
+  property string pairingEndpoint: ""
+  property string pairingCode: ""
+  property string pairingMessage: ""
+  property bool pairingBusy: false
   property string bluetoothBusyAddress: ""
   property string pendingBluetoothAction: ""
   property bool notificationHistoryAvailable: true
@@ -451,6 +456,23 @@ Ui.Panel {
     wifiConnectProcess.running = true
   }
 
+  function openPairingForm() {
+    pairingFormOpen = !pairingFormOpen
+    pairingMessage = ""
+    if (pairingFormOpen && !pairingMdnsProcess.running) pairingMdnsProcess.running = true
+  }
+
+  function submitPairing() {
+    if (pairingBusy || !Model.isAdbEndpoint(pairingEndpoint) || !/^\d{6}$/.test(pairingCode)) {
+      pairingMessage = strings.t("phone.pairInvalid")
+      return
+    }
+    pairingBusy = true
+    pairingMessage = ""
+    pairingProcess.command = ["adb", "pair", pairingEndpoint, pairingCode]
+    pairingProcess.running = true
+  }
+
   function setupWifiMirror(serial) {
     if (wifiMirrorBusy || !/^[A-Za-z0-9._:-]{1,128}$/.test(serial)) return
     wifiMirrorBusy = true
@@ -831,10 +853,7 @@ Ui.Panel {
     stdout: StdioCollector { id: wifiConnectOutput; waitForEnd: true }
     onExited: function(exitCode) {
       if (Model.adbConnectSucceeded(wifiConnectOutput.text)) {
-        var target = root.wifiMirrorTargets[root.wifiMirrorIndex]
-        root.finishWifiMirror("")
-        root.mirrorPhone(target)
-        root.refreshPhoneMirrors()
+        wifiVerifyProcess.running = true
         return
       }
       if (Model.adbNeedsApproval(wifiConnectOutput.text)) {
@@ -845,6 +864,59 @@ Ui.Panel {
       root.connectNextWifiTarget()
     }
     function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorUnavailable") }
+  }
+
+  // `adb connect` also reports success for a device still waiting for approval.
+  Process {
+    id: wifiVerifyProcess
+    command: ["adb", "devices"]
+    stdout: StdioCollector { id: wifiVerifyOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      var target = root.wifiMirrorTargets[root.wifiMirrorIndex]
+      var state = Model.adbDeviceState(wifiVerifyOutput.text, target)
+      if (state === "device") {
+        root.finishWifiMirror("")
+        root.mirrorPhone(target)
+        root.refreshPhoneMirrors()
+      } else if (state === "unauthorized") {
+        root.finishWifiMirror("phone.mirrorApprove")
+      } else {
+        root.wifiMirrorIndex += 1
+        root.connectNextWifiTarget()
+      }
+    }
+    function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorUnavailable") }
+  }
+
+  Process {
+    id: pairingMdnsProcess
+    command: ["timeout", "5", "adb", "mdns", "services"]
+    stdout: StdioCollector { id: pairingMdnsOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      var endpoint = Model.parseAdbPairing(pairingMdnsOutput.text)
+      if (endpoint && root.pairingEndpoint === "") root.pairingEndpoint = endpoint
+    }
+  }
+
+  Process {
+    id: pairingProcess
+    stdout: StdioCollector { id: pairingOutput; waitForEnd: true }
+    stderr: StdioCollector { id: pairingError; waitForEnd: true }
+    onExited: function(exitCode) {
+      root.pairingBusy = false
+      if (Model.adbPairSucceeded(pairingOutput.text)) {
+        root.pairingFormOpen = false
+        root.pairingCode = ""
+        root.pairingMessage = ""
+        root.startWifiMirror()
+      } else {
+        root.pairingMessage = strings.t("phone.pairFailed")
+      }
+    }
+    function onErrorOccurred(error) {
+      root.pairingBusy = false
+      root.pairingMessage = strings.t("phone.pairFailed")
+    }
   }
 
   Process {
@@ -1724,6 +1796,64 @@ Ui.Panel {
                         text: strings.t("phone.mirrorWifi")
                         enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
                         onClicked: root.startWifiMirror()
+                      }
+
+                      Ui.Button {
+                        Layout.fillWidth: true
+                        text: strings.t("phone.pairWithCode")
+                        onClicked: root.openPairingForm()
+                      }
+
+                      ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: root.pairingFormOpen
+                        spacing: Style.space(6)
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: strings.t("phone.pairHelp")
+                          color: Commons.Color.foreground
+                          opacity: 0.7
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          wrapMode: Text.WordWrap
+                        }
+
+                        TextField {
+                          Layout.fillWidth: true
+                          placeholderText: strings.t("phone.pairEndpoint")
+                          text: root.pairingEndpoint
+                          onTextEdited: root.pairingEndpoint = text
+                        }
+
+                        TextField {
+                          Layout.fillWidth: true
+                          placeholderText: strings.t("phone.pairCode")
+                          inputMethodHints: Qt.ImhDigitsOnly
+                          maximumLength: 6
+                          text: root.pairingCode
+                          onTextEdited: root.pairingCode = text
+                          onAccepted: root.submitPairing()
+                        }
+
+                        Ui.Button {
+                          Layout.fillWidth: true
+                          text: strings.t(root.pairingBusy ? "bluetooth.working" : "phone.pair")
+                          enabled: !root.pairingBusy
+                          onClicked: root.submitPairing()
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          visible: root.pairingMessage !== ""
+                          textFormat: Text.PlainText
+                          text: root.pairingMessage
+                          color: Commons.Color.urgent
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          wrapMode: Text.WordWrap
+                        }
                       }
 
                       Repeater {
