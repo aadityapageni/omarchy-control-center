@@ -35,7 +35,7 @@ function tailscaleState(raw) {
 function tailscaleCommand(state) {
   if (state === "Running") return ["timeout", "15", "tailscale", "down"]
   if (state === "Stopped" || state === "NeedsLogin")
-    return ["timeout", "15", "tailscale", "up", "--timeout=12s"]
+    return ["timeout", "15", "tailscale", "up"]
   return null
 }
 

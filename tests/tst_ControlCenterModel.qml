@@ -28,8 +28,8 @@ TestCase {
     compare(Model.tailscaleState("{}"), null)
     compare(Model.tailscaleState("invalid"), null)
     compare(Model.tailscaleCommand("Running"), ["timeout", "15", "tailscale", "down"])
-    compare(Model.tailscaleCommand("Stopped"), ["timeout", "15", "tailscale", "up", "--timeout=12s"])
-    compare(Model.tailscaleCommand("NeedsLogin"), ["timeout", "15", "tailscale", "up", "--timeout=12s"])
+    compare(Model.tailscaleCommand("Stopped"), ["timeout", "15", "tailscale", "up"])
+    compare(Model.tailscaleCommand("NeedsLogin"), ["timeout", "15", "tailscale", "up"])
     compare(Model.tailscaleCommand("Starting"), null)
   }
 
