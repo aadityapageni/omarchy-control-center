@@ -48,11 +48,12 @@ remains in the bar layout, remove only that entry from `shell.json`.
 - Audio controls adjust volume, mute state, and the selected output device.
 - Media controls show each player exposed over MPRIS, with artwork and
   playback controls. The media area scrolls when several players are present.
-  Audio streams are also listed individually using `pactl`, with a mute button
-  for each stream, even when a browser exposes multiple tabs as one MPRIS
-  player. A player card's mute button is available when it can be matched
-  unambiguously to a stream. Stream rows cannot supply separate artwork or playback controls;
-  videos without an audio stream cannot be discovered this way.
+  Audio streams are also shown as cards using `pactl`, with a mute button for
+  each stream, even when a browser exposes multiple tabs as one MPRIS player.
+  A stream matched to a player is shown only once. Stream-only cards use a
+  placeholder and disable playback controls because audio streams do not
+  expose artwork or playback actions; videos without an audio stream cannot
+  be discovered this way.
 - VPN and WireGuard profiles discovered by NetworkManager can be connected or
   disconnected from a popup; available types depend on installed NetworkManager
   plugins. The adjacent Tailscale tile connects or disconnects Tailscale without

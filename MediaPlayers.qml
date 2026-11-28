@@ -53,89 +53,18 @@ ScrollView {
       }
     }
 
-    Text {
-      Layout.fillWidth: true
-      visible: streamRepeater.count > 0
-      textFormat: Text.PlainText
-      text: root.strings ? root.strings.t("media.activeStreams") : ""
-      color: Commons.Color.foreground
-      font.family: Style.font.family
-      font.pixelSize: Style.font.bodySmall
-      font.bold: true
-    }
-
     Repeater {
       id: streamRepeater
-      model: root.streams
+      model: Model.unmatchedAudioStreams(root.players, root.streams)
 
-      Rectangle {
+      MediaCard {
         required property var modelData
         Layout.fillWidth: true
-        implicitHeight: streamContent.implicitHeight + Style.space(20)
-        radius: Math.max(Style.cornerRadius, Style.space(14))
-        color: root.cardFill
-
-        RowLayout {
-          id: streamContent
-          anchors.fill: parent
-          anchors.margins: Style.space(10)
-          spacing: Style.space(10)
-
-          Text {
-            textFormat: Text.PlainText
-            text: "\uf001"
-            color: Commons.Color.accent
-            font.family: "CaskaydiaMono Nerd Font"
-            font.pixelSize: Style.space(18)
-          }
-
-          ColumnLayout {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            spacing: Style.space(2)
-            Text {
-              Layout.fillWidth: true
-              visible: modelData.application !== ""
-              textFormat: Text.PlainText
-              text: modelData.application
-              color: Commons.Color.foreground
-              opacity: 0.85
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              elide: Text.ElideRight
-            }
-            Text {
-              Layout.fillWidth: true
-              textFormat: Text.PlainText
-              text: modelData.title
-              color: Commons.Color.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              wrapMode: Text.Wrap
-              maximumLineCount: 2
-              elide: Text.ElideRight
-            }
-            Text {
-              Layout.fillWidth: true
-              textFormat: Text.PlainText
-              text: root.strings ? root.strings.t(modelData.playing
-                ? "media.playing" : "media.paused") : ""
-              color: Commons.Color.foreground
-              opacity: 0.85
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-            }
-          }
-
-          IconButton {
-            objectName: "streamMuteButton"
-            glyph: modelData.muted ? "\uf6a9" : "\uf028"
-            enabled: !root.streamMuteBusy
-            Accessible.name: root.strings ? root.strings.t(modelData.muted
-              ? "audio.unmute" : "audio.mute") + ": " + modelData.title : modelData.title
-            onClicked: root.streamMuteRequested(modelData.id, !modelData.muted)
-          }
-        }
+        baseFill: root.cardFill
+        stream: modelData
+        strings: root.strings
+        streamMuteBusy: root.streamMuteBusy
+        onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
       }
     }
 

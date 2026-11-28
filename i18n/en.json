@@ -129,9 +129,9 @@
   "metrics.root": "/ free",
   "metrics.home": "Home",
   "wifi.signal": "Signal %1",
-  "media.activeStreams": "Media streams",
   "media.playing": "Playing",
   "media.paused": "Paused",
+  "media.streamControlsUnavailable": "%1 · Playback controls unavailable",
   "media.streamsUnavailable": "Audio stream information is unavailable.",
   "media.muteFailed": "Could not change this stream's mute state.",
   "media.muteUnavailable": "Mute unavailable for this player"

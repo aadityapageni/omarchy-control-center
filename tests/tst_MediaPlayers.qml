@@ -63,7 +63,9 @@ TestCase {
 
   function test_multiple_active_streams_are_listed() {
     var view = createTemporaryObject(playersComponent, this)
-    view.strings = { t: function(key) { return key } }
+    view.strings = { t: function(key) {
+      return key === "media.streamControlsUnavailable" ? "%1 - unavailable" : key
+    } }
     view.streams = [
       { id: 1, muted: false, playing: true, application: "Zen", title: "Video one" },
       { id: 2, muted: true, playing: false, application: "Zen", title: "Video two" }
@@ -77,11 +79,16 @@ TestCase {
     })
     muteSpy.target = view
     var rows = cards.visibleChildren.filter(function(child) { return child.modelData !== undefined })
-    mouseClick(findChild(rows[0], "streamMuteButton"))
+    verify(!findChild(rows[0], "playButton").enabled)
+    verify(!findChild(rows[0], "previousButton").enabled)
+    verify(!findChild(rows[0], "nextButton").enabled)
+    verify(findChild(rows[0], "playerMuteButton").enabled)
+    wait(50)
+    mouseClick(findChild(rows[0], "playerMuteButton"))
     compare(muteSpy.count, 1)
     compare(muteSpy.signalArguments[0][0], 1)
     compare(muteSpy.signalArguments[0][1], true)
-    mouseClick(findChild(rows[1], "streamMuteButton"))
+    mouseClick(findChild(rows[1], "playerMuteButton"))
     compare(muteSpy.count, 2)
     compare(muteSpy.signalArguments[1][0], 2)
     compare(muteSpy.signalArguments[1][1], false)
@@ -96,6 +103,7 @@ TestCase {
       application: "Zen", title: "Example video - YouTube" }]
     var cards = findChild(view, "mediaCards")
     tryVerify(function() { return visibleCards(cards).length === 1 })
+    compare(visibleCards(cards)[0].stream.id, 7)
     var button = findChild(visibleCards(cards)[0], "playerMuteButton")
     tryCompare(button, "enabled", true)
     muteSpy.clear()

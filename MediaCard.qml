@@ -16,13 +16,18 @@ Rectangle {
 
   signal streamMuteRequested(int id, bool muted)
 
-  readonly property string title: player ? String(player.trackTitle || "") : ""
+  readonly property string title: player ? String(player.trackTitle || "")
+    : stream ? String(stream.title || "") : ""
   readonly property string artist: player ? String(player.trackArtist || "") : ""
+  readonly property string identity: player ? String(player.identity || player.desktopEntry || "")
+    : stream ? String(stream.application || "") : ""
   readonly property string artUrl: player ? String(player.trackArtUrl || "") : ""
   readonly property bool isProxy: !!player && String(player.dbusName || "").indexOf("playerctld") >= 0
   readonly property bool hasArt: artUrl !== "" && art.status === Image.Ready
 
-  visible: !!player && !isProxy && (title !== "" || artist !== "" || artUrl !== "" || player.isPlaying)
+  visible: !isProxy && (player
+    ? (title !== "" || artist !== "" || artUrl !== "" || player.isPlaying)
+    : !!stream && title !== "")
   implicitHeight: content.implicitHeight + Style.space(24)
   radius: Math.max(Style.cornerRadius, Style.space(14))
   color: root.baseFill
@@ -143,7 +148,7 @@ Rectangle {
       Text {
         Layout.fillWidth: true
         textFormat: Text.PlainText
-        text: root.player ? String(root.player.identity || "") : ""
+        text: root.identity
         color: Commons.Color.foreground
         opacity: 0.85
         font.family: Style.font.family
@@ -154,21 +159,23 @@ Rectangle {
       Text {
         Layout.fillWidth: true
         textFormat: Text.PlainText
-        text: root.title !== "" ? root.title : root.player ? String(root.player.identity || "") : ""
+        text: root.title !== "" ? root.title : root.identity
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         font.bold: true
-        wrapMode: Text.WordWrap
+        wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
       }
 
       Text {
         Layout.fillWidth: true
-        visible: root.artist !== ""
+        visible: root.artist !== "" || (!root.player && !!root.stream)
         textFormat: Text.PlainText
-        text: root.artist
+        text: root.player ? root.artist : root.strings && root.stream
+          ? root.strings.t("media.streamControlsUnavailable").arg(root.strings.t(
+            root.stream.playing ? "media.playing" : "media.paused")) : ""
         color: Commons.Color.foreground
         opacity: 0.85
         font.family: Style.font.family
@@ -180,18 +187,22 @@ Rectangle {
         spacing: Style.space(4)
 
         IconButton {
+          objectName: "previousButton"
           glyph: "\uf048"
           enabled: !!root.player && root.player.canGoPrevious
           onClicked: root.player.previous()
         }
 
         IconButton {
-          glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+          objectName: "playButton"
+          glyph: root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b")
+            : root.stream && root.stream.playing ? "\uf04c" : "\uf04b"
           enabled: !!root.player && root.player.canTogglePlaying
           onClicked: root.player.togglePlaying()
         }
 
         IconButton {
+          objectName: "nextButton"
           glyph: "\uf051"
           enabled: !!root.player && root.player.canGoNext
           onClicked: root.player.next()
@@ -203,7 +214,7 @@ Rectangle {
           enabled: !!root.stream && !root.streamMuteBusy
           Accessible.name: root.strings ? root.strings.t(root.stream
             ? (root.stream.muted ? "audio.unmute" : "audio.mute")
-            : "media.muteUnavailable") : ""
+            : "media.muteUnavailable") + (root.stream ? ": " + root.title : "") : ""
           onClicked: root.streamMuteRequested(root.stream.id, !root.stream.muted)
         }
       }

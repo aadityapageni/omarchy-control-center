@@ -60,6 +60,11 @@ TestCase {
     compare(Model.streamForPlayer(player, [match, match]), null)
     compare(Model.streamForPlayer(player, [{ application: "Other", title: "Example video" }]), null)
     compare(Model.streamForPlayer({ identity: "Zen", trackTitle: "" }, [match]), null)
+    compare(Model.unmatchedAudioStreams([player], [match, other]), [other])
+    compare(Model.unmatchedAudioStreams([player], [match, match]), [match, match])
+    compare(Model.unmatchedAudioStreams([
+      { dbusName: "org.mpris.MediaPlayer2.playerctld", identity: "Mozilla zen", trackTitle: "Example video" }
+    ], [match]), [match])
   }
 
   function test_media_vlc_alias_does_not_duplicate_instances() {

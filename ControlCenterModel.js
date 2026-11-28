@@ -92,6 +92,20 @@ function streamForPlayer(player, streams) {
   return match
 }
 
+function unmatchedAudioStreams(players, streams) {
+  var matched = []
+  for (var i = 0; players && i < players.length; i++) {
+    var player = players[i]
+    if (!player || String(player.dbusName || "").indexOf("playerctld") >= 0) continue
+    var stream = streamForPlayer(player, streams)
+    if (stream) matched.push(stream.id)
+  }
+  var result = []
+  for (var j = 0; streams && j < streams.length; j++)
+    if (matched.indexOf(streams[j].id) < 0) result.push(streams[j])
+  return result
+}
+
 function clampPercent(value) {
   if (value === null || value === undefined || String(value).trim() === "") return null
   var number = Number(value)
