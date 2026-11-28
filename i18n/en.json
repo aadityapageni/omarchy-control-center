@@ -107,7 +107,10 @@
   "phone.mirrorWifi": "Mirror over Wi‑Fi",
   "phone.mirrorSetupWifi": "Set up Wi‑Fi",
   "phone.mirrorConnecting": "Looking for your phone on the network…",
-  "phone.mirrorNoPeers": "KDE Connect has no connected phone. Open KDE Connect on the phone and try again.",
-  "phone.mirrorWifiFailed": "Could not reach the phone over Wi‑Fi. Turn on Wireless debugging on the phone, or connect USB once and choose Set up Wi‑Fi.",
-  "phone.mirrorSetupFailed": "Could not switch the phone to Wi‑Fi debugging. Check the USB connection and approve the prompt."
+  "phone.mirrorWifiFailed": "No phone found over Wi‑Fi. Turn on Wireless debugging on the phone (Developer options) and pair it once, or connect USB and choose Set up Wi‑Fi.",
+  "phone.mirrorSetupFailed": "Could not switch the phone to Wi‑Fi debugging. Check the USB connection and approve the prompt.",
+  "bluetooth.working": "Working…",
+  "bluetooth.connectFailed": "Could not connect. Make sure the device is on, in range, and in pairing mode.",
+  "phone.openPage": "Phone details",
+  "phone.mirrorApprove": "Approve the USB debugging prompt on your phone (choose Always allow), then tap Mirror again."
 }

@@ -45,6 +45,8 @@ Ui.Panel {
   property var wifiMirrorTargets: []
   property int wifiMirrorIndex: 0
   property string pendingWifiSetupSerial: ""
+  property string bluetoothBusyAddress: ""
+  property string pendingBluetoothAction: ""
   property bool notificationHistoryAvailable: true
   property var notificationRows: []
   property bool audioOutputMenuOpen: false
@@ -81,7 +83,8 @@ Ui.Panel {
     return strings.t("state.on")
   }
   readonly property string bluetoothQuickStatus: {
-    if (!bluetoothAdapter) return strings.t("state.unavailable")
+    if (bluetoothProcess.running) return strings.t("state.checking")
+    if (!bluetoothAdapter) return strings.t("state.off")
     if (!bluetoothAdapter.enabled) return strings.t("state.off")
     for (var i = 0; i < bluetoothDevices.length; i++) {
       var device = bluetoothDevices[i]
@@ -169,11 +172,12 @@ Ui.Panel {
   }
 
   function toggleBluetooth() {
-    if (!bluetoothAdapter || bluetoothProcess.running) return
+    if (bluetoothProcess.running) return
     errorKey = ""
+    // The adapter disappears while Bluetooth is soft-blocked, so a missing one means "off".
     bluetoothProcess.command = [
       "omarchy-bluetooth-power",
-      bluetoothAdapter.enabled ? "off" : "on"
+      bluetoothAdapter && bluetoothAdapter.enabled ? "off" : "on"
     ]
     bluetoothProcess.running = true
   }
@@ -266,12 +270,20 @@ Ui.Panel {
     var action = Model.bluetoothAction(device)
     if (action === "unavailable") return
     bluetoothMessageKey = ""
+    bluetoothBusyAddress = String(device.address)
+    pendingBluetoothAction = action
     bluetoothDeviceProcess.command = [
       "omarchy-bluetooth-device",
       action,
       String(device.address)
     ]
     bluetoothDeviceProcess.running = true
+  }
+
+  function finishBluetoothAction(messageKey) {
+    bluetoothBusyAddress = ""
+    pendingBluetoothAction = ""
+    bluetoothMessageKey = messageKey
   }
 
   function setDefaultSink(node) {
@@ -448,12 +460,11 @@ Ui.Panel {
     wifiTcpipProcess.running = true
   }
 
-  function phoneTileStatus() {
-    if (wifiMirrorBusy) return strings.t("phone.mirrorConnecting")
+  function phoneSummary() {
     if (!availablePhone) return strings.t(phoneStatusKey())
     var battery = availablePhoneBatteryLoader.item
     var label = battery && battery.available ? phoneBatteryLabel(battery) : ""
-    return label === "" ? availablePhone.name : availablePhone.name + " · " + label
+    return label === "" ? strings.t("phone.connected") : strings.t("phone.connected") + " · " + label
   }
 
   function batteryRemainingLabel() {
@@ -638,14 +649,31 @@ Ui.Panel {
     }
   }
 
+  // omarchy-bluetooth-device always exits 0, so the outcome is read back from BlueZ.
   Process {
     id: bluetoothDeviceProcess
     onExited: function(exitCode) {
-      root.bluetoothMessageKey = exitCode === 0 ? "" : "bluetooth.actionFailed"
+      if (exitCode !== 0) {
+        root.finishBluetoothAction("bluetooth.actionFailed")
+        return
+      }
+      bluetoothVerifyProcess.command = ["bluetoothctl", "info", root.bluetoothBusyAddress]
+      bluetoothVerifyProcess.running = true
     }
-    function onErrorOccurred(error) {
-      root.bluetoothMessageKey = "bluetooth.actionFailed"
+    function onErrorOccurred(error) { root.finishBluetoothAction("bluetooth.actionFailed") }
+  }
+
+  Process {
+    id: bluetoothVerifyProcess
+    stdout: StdioCollector { id: bluetoothVerifyOutput; waitForEnd: true }
+    onExited: function(exitCode) {
+      var connected = /Connected:\s*yes/.test(bluetoothVerifyOutput.text)
+      var wanted = root.pendingBluetoothAction !== "disconnect"
+      var ok = root.pendingBluetoothAction === "forget" || connected === wanted
+      root.finishBluetoothAction(ok ? "" : root.pendingBluetoothAction === "disconnect"
+        ? "bluetooth.actionFailed" : "bluetooth.connectFailed")
     }
+    function onErrorOccurred(error) { root.finishBluetoothAction("bluetooth.actionFailed") }
   }
 
   Timer {
@@ -780,10 +808,6 @@ Ui.Panel {
     stdout: StdioCollector { id: wifiPeersOutput; waitForEnd: true }
     onExited: function(exitCode) {
       root.wifiMirrorPeers = Model.parseKdeConnectPeers(wifiPeersOutput.text)
-      if (root.wifiMirrorPeers.length === 0) {
-        root.finishWifiMirror("phone.mirrorNoPeers")
-        return
-      }
       wifiMdnsProcess.running = true
     }
     function onErrorOccurred(error) { root.finishWifiMirror("phone.mirrorWifiFailed") }
@@ -811,6 +835,10 @@ Ui.Panel {
         root.finishWifiMirror("")
         root.mirrorPhone(target)
         root.refreshPhoneMirrors()
+        return
+      }
+      if (Model.adbNeedsApproval(wifiConnectOutput.text)) {
+        root.finishWifiMirror("phone.mirrorApprove")
         return
       }
       root.wifiMirrorIndex += 1
@@ -1278,7 +1306,7 @@ Ui.Panel {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     showArrow: true
-                    toggleEnabled: !!root.bluetoothAdapter && !bluetoothProcess.running
+                    toggleEnabled: !bluetoothProcess.running
                     arrowEnabled: !!root.bluetoothAdapter
                     title: strings.t("control.bluetooth")
                     symbol: "\uf293"
@@ -1294,6 +1322,7 @@ Ui.Panel {
                   QuickTile {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                    Layout.columnSpan: 2
                     title: strings.t("control.vpn")
                     symbol: "\uf132"
                     active: root.vpnConnected
@@ -1303,38 +1332,137 @@ Ui.Panel {
                       root.refreshVpn()
                     }
                   }
+                }
 
-                  QuickTile {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    showArrow: true
-                    toggleEnabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
-                    title: strings.t("panel.phone")
-                    symbol: "\uf10b"
-                    active: phoneMirrorProcess.running || root.wifiMirrorBusy
-                    status: root.phoneTileStatus()
-                    onClicked: {
-                      root.page = "phone"
-                      root.mirrorPhoneAuto()
+                Rectangle {
+                  Layout.fillWidth: true
+                  implicitHeight: phoneCardContent.implicitHeight + Style.space(28)
+                  radius: Math.max(Style.cornerRadius, Style.space(14))
+                  color: root.cardFill
+
+                  ColumnLayout {
+                    id: phoneCardContent
+                    anchors.fill: parent
+                    anchors.margins: Style.space(14)
+                    spacing: Style.space(10)
+
+                    RowLayout {
+                      Layout.fillWidth: true
+                      spacing: Style.space(10)
+
+                      Rectangle {
+                        Layout.preferredWidth: Style.space(36)
+                        Layout.preferredHeight: Style.space(36)
+                        radius: width / 2
+                        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
+                                       Commons.Color.foreground.b, 0.1)
+
+                        Text {
+                          anchors.centerIn: parent
+                          textFormat: Text.PlainText
+                          text: "\uf10b"
+                          color: root.availablePhone ? Commons.Color.accent : Commons.Color.foreground
+                          opacity: root.availablePhone ? 1 : 0.5
+                          font.family: "CaskaydiaMono Nerd Font"
+                          font.pixelSize: Style.space(18)
+                        }
+                      }
+
+                      ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.space(2)
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: root.availablePhone ? root.availablePhone.name : strings.t("panel.phone")
+                          color: Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.body
+                          font.bold: true
+                          elide: Text.ElideRight
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          textFormat: Text.PlainText
+                          text: root.phoneSummary()
+                          color: Commons.Color.foreground
+                          opacity: 0.7
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          elide: Text.ElideRight
+                        }
+                      }
+
+                      IconButton {
+                        glyph: Commons.I18n.rightToLeft ? "\uf104" : "\uf105"
+                        onClicked: {
+                          root.page = "phone"
+                          root.refreshPhoneMirrors()
+                        }
+                      }
                     }
-                    onArrowClicked: {
-                      root.page = "phone"
-                      root.refreshPhoneMirrors()
+
+                    RowLayout {
+                      Layout.fillWidth: true
+                      spacing: Style.space(8)
+
+                      ActionChip {
+                        primary: true
+                        glyph: "\uf108"
+                        text: strings.t("phone.mirror")
+                        enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
+                        onClicked: root.mirrorPhoneAuto()
+                      }
+
+                      ActionChip {
+                        glyph: "\uf0f3"
+                        text: strings.t("phone.ring")
+                        enabled: !!root.availablePhone && !phoneActionProcess.running
+                        onClicked: root.runPhoneAction(root.availablePhone.id, "ring")
+                      }
+
+                      ActionChip {
+                        glyph: "\uf1d8"
+                        text: strings.t("phone.ping")
+                        enabled: !!root.availablePhone && !phoneActionProcess.running
+                        onClicked: root.runPhoneAction(root.availablePhone.id, "ping")
+                      }
+
+                      ActionChip {
+                        glyph: "\uf023"
+                        text: strings.t("phone.lock")
+                        enabled: !!root.availablePhone && !phoneActionProcess.running
+                        onClicked: root.runPhoneAction(root.availablePhone.id, "lock")
+                      }
                     }
-                  }
 
-                  Loader {
-                    id: availablePhoneBatteryLoader
-                    active: !!root.availablePhone
-                    source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
-                    visible: false
-                  }
+                    Text {
+                      Layout.fillWidth: true
+                      visible: text !== ""
+                      textFormat: Text.PlainText
+                      text: root.phoneMirrorMessage !== "" ? root.phoneMirrorMessage : root.phoneActionMessage
+                      color: Commons.Color.foreground
+                      opacity: 0.75
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      wrapMode: Text.WordWrap
+                    }
 
-                  Binding {
-                    target: availablePhoneBatteryLoader.item
-                    property: "deviceId"
-                    value: root.availablePhone ? root.availablePhone.id : ""
-                    when: !!availablePhoneBatteryLoader.item
+                    Loader {
+                      id: availablePhoneBatteryLoader
+                      active: !!root.availablePhone
+                      source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
+                      visible: false
+                    }
+
+                    Binding {
+                      target: availablePhoneBatteryLoader.item
+                      property: "deviceId"
+                      value: root.availablePhone ? root.availablePhone.id : ""
+                      when: !!availablePhoneBatteryLoader.item
+                    }
                   }
                 }
 
@@ -2242,11 +2370,13 @@ Ui.Panel {
                         }
 
                         Ui.Button {
-                          text: strings.t(Model.bluetoothAction(modelData) === "pair"
-                            ? "bluetooth.pair"
-                            : (modelData.connected ? "bluetooth.disconnect" : "bluetooth.connect"))
+                          text: root.bluetoothBusyAddress === String(modelData.address)
+                            ? strings.t("bluetooth.working")
+                            : strings.t(Model.bluetoothAction(modelData) === "pair"
+                              ? "bluetooth.pair"
+                              : (modelData.connected ? "bluetooth.disconnect" : "bluetooth.connect"))
                           enabled: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
-                            && !bluetoothDeviceProcess.running && !modelData.pairing
+                            && root.bluetoothBusyAddress === "" && !modelData.pairing
                           onClicked: root.selectBluetoothDevice(modelData)
                         }
                       }

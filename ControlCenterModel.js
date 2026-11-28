@@ -140,31 +140,45 @@ function parseKdeConnectPeers(raw) {
   return peers
 }
 
-// Wireless-debugging endpoints advertised over mDNS by `adb mdns services`.
+// Endpoints adb advertises over mDNS: Android 11+ wireless debugging
+// (_adb-tls-connect) and classic `adb tcpip` (_adb).
 function parseAdbMdns(raw) {
   var text = String(raw || "")
   if (text.length > 32768) return []
   var rows = []
   var lines = text.split("\n")
   for (var i = 0; i < lines.length && rows.length < 16; i++) {
-    var match = /_adb-tls-connect\._tcp\s+(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})\s*$/.exec(lines[i].trim())
-    if (match) rows.push({ ip: match[1], port: Number(match[2]) })
+    var match = /_adb(-tls-connect)?\._tcp\s+(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})\s*$/.exec(lines[i].trim())
+    if (match) rows.push({ ip: match[2], port: Number(match[3]), tls: !!match[1] })
   }
   return rows
 }
 
-// Addresses worth trying with `adb connect`: advertised wireless-debugging
-// ports on known peers first, then the classic tcpip port.
+// Addresses to try with `adb connect`, best first: advertised endpoints of
+// phones KDE Connect knows, then any other advertised endpoint, then the
+// classic tcpip port on known peers.
 function wirelessAdbTargets(peers, mdnsRows) {
   var targets = []
   function add(target) { if (targets.indexOf(target) < 0) targets.push(target) }
-  for (var i = 0; i < mdnsRows.length; i++) {
-    if (peers.indexOf(mdnsRows[i].ip) >= 0) add(mdnsRows[i].ip + ":" + mdnsRows[i].port)
+  function addRows(wantKnown, wantTls) {
+    for (var i = 0; i < mdnsRows.length; i++) {
+      var row = mdnsRows[i]
+      if ((peers.indexOf(row.ip) >= 0) === wantKnown && row.tls === wantTls)
+        add(row.ip + ":" + row.port)
+    }
   }
+  addRows(true, true)
+  addRows(true, false)
+  addRows(false, true)
+  addRows(false, false)
   for (var j = 0; j < peers.length; j++) add(peers[j] + ":5555")
   return targets
 }
 
 function adbConnectSucceeded(raw) {
   return /^(already )?connected to /m.test(String(raw || ""))
+}
+
+function adbNeedsApproval(raw) {
+  return /failed to authenticate|unauthorized/i.test(String(raw || ""))
 }

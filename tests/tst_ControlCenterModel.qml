@@ -77,16 +77,23 @@ TestCase {
     compare(peers, ["192.168.1.183", "192.168.1.64"])
     var mdns = Model.parseAdbMdns(
       "List of discovered mdns services\nadb-X\t_adb-tls-connect._tcp\t192.168.1.64:37123\n"
-      + "adb-Y\t_adb-tls-connect._tcp\t192.168.1.200:40000\n")
-    compare(mdns.length, 2)
+      + "adb-Y\t_adb._tcp\t192.168.1.200:5555\nadb-Z\t_adb-tls-connect._tcp\t192.168.1.201:40000\n")
+    compare(mdns.length, 3)
     compare(Model.wirelessAdbTargets(peers, mdns), [
-      "192.168.1.64:37123", "192.168.1.183:5555", "192.168.1.64:5555"
+      "192.168.1.64:37123", "192.168.1.201:40000", "192.168.1.200:5555",
+      "192.168.1.183:5555", "192.168.1.64:5555"
     ])
+    compare(Model.wirelessAdbTargets([], mdns).length, 3)
   }
 
   function test_adb_connect_output_is_classified() {
     verify(Model.adbConnectSucceeded("connected to 192.168.1.64:5555\n"))
     verify(Model.adbConnectSucceeded("already connected to 192.168.1.64:5555"))
     verify(!Model.adbConnectSucceeded("failed to connect to '192.168.1.64:5555'"))
+  }
+
+  function test_adb_approval_prompt_is_detected() {
+    verify(Model.adbNeedsApproval("failed to authenticate to 192.168.1.184:5555"))
+    verify(!Model.adbNeedsApproval("failed to connect to '192.168.1.64:5555'"))
   }
 }
