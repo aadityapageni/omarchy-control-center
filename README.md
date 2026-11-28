@@ -4,7 +4,7 @@ An Omarchy bar widget that opens a right-edge control drawer on the monitor
 where it was clicked. The grouped layout brings together quick settings,
 per-display brightness, audio output and volume, phone actions, VPN profiles,
 and recent notifications. “View all” expands notification history across the
-screen, inspired by Windows Notification Center while following Omarchy's
+drawer canvas, inspired by Windows Notification Center while following Omarchy's
 theme. Colors, spacing, typography, and corner rounding follow the active
 Omarchy theme and shell style tokens.
 
@@ -51,7 +51,7 @@ remains in the bar layout, remove only that entry from `shell.json`.
   UPower. Missing battery readings are reported as unavailable; no values are
   estimated.
 - Recent notifications are read from Omarchy's local notification history and
-  rendered as plain text; “View all” opens the full-screen history view.
+  rendered as plain text; “View all” opens the full history in the drawer.
 - Failed commands, invalid notification history, and unavailable services are
   reported in the panel.
 

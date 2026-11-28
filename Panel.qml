@@ -709,15 +709,12 @@ Ui.Panel {
         Rectangle {
           id: drawer
           property real edgeMargin: Style.space(16)
-          readonly property real targetWidth: root.page === "notifications"
-            ? Math.max(1, surface.width - edgeMargin * 2)
-            : Math.min(Style.space(440), Math.max(1, surface.width - edgeMargin * 2))
-          readonly property real targetHeight: root.page === "notifications"
-            ? Math.max(1, surface.height - edgeMargin * 2)
-            : Math.min(Style.space(760), Math.max(1, surface.height - edgeMargin * 2))
+          readonly property real targetWidth: Math.min(
+            Style.space(440), Math.max(1, surface.width - edgeMargin * 2))
+          readonly property real targetHeight: Math.max(1, surface.height)
 
           x: root.drawerEntered ? surface.width - width - edgeMargin : surface.width
-          y: Math.max(edgeMargin, (surface.height - height) / 2)
+          y: 0
           width: targetWidth
           height: targetHeight
           radius: Style.cornerRadius
