@@ -83,6 +83,13 @@ function visibleNotifications(rows, cleared) {
   })
 }
 
+function connectedVpnName(profiles) {
+  for (var i = 0; i < profiles.length; i++) {
+    if (profiles[i].connected) return profiles[i].name
+  }
+  return ""
+}
+
 function tailscaleState(raw) {
   var status
   try {

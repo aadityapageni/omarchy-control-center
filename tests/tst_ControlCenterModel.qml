@@ -71,6 +71,16 @@ TestCase {
     compare(Model.tailscaleCommand("Starting"), null)
   }
 
+  function test_connected_vpn_name() {
+    compare(Model.connectedVpnName([]), "")
+    compare(Model.connectedVpnName([{ name: "Office", connected: false }]), "")
+    compare(Model.connectedVpnName([
+      { name: "Office", connected: false },
+      { name: "Private VPN", connected: true },
+      { name: "Other", connected: true }
+    ]), "Private VPN")
+  }
+
   function test_audio_streams_and_mute() {
     var json = JSON.stringify([
       { index: 1, mute: false, corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },

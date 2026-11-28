@@ -29,6 +29,7 @@ Ui.Panel {
   property string wifiMessageKey: ""
   property string bluetoothMessageKey: ""
   property string vpnMessage: ""
+  property string vpnStatusError: ""
   property string phoneActionMessage: ""
   property string phoneMirrorMessage: ""
   property string pendingPhoneAction: ""
@@ -567,10 +568,12 @@ Ui.Panel {
     return profiles
   }
 
-  function refreshVpn() {
+  function refreshVpn(background) {
     if (vpnListProcess.running || vpnActionProcess.running) return
-    vpnKnown = false
-    vpnMessage = ""
+    if (!background) {
+      vpnKnown = false
+      vpnMessage = ""
+    }
     vpnListProcess.running = true
   }
 
@@ -599,9 +602,9 @@ Ui.Panel {
 
   function vpnStatusText() {
     if (!vpnKnown) return strings.t("state.checking")
-    if (vpnMessage !== "" && vpnProfiles.length === 0) return strings.t("state.unavailable")
+    if (vpnStatusError !== "") return strings.t("state.unavailable")
     if (!vpnProfiles.length) return strings.t("vpn.none")
-    return strings.t(vpnConnected ? "state.connected" : "state.disconnected")
+    return vpnConnected ? Model.connectedVpnName(vpnProfiles) : strings.t("state.disconnected")
   }
 
   function refreshTailscale() {
@@ -1136,10 +1139,11 @@ Ui.Panel {
       root.vpnKnown = true
       if (exitCode !== 0 || result === null) {
         root.vpnProfiles = []
-        root.vpnMessage = String(vpnListError.text || "").trim().slice(0, 220)
-        if (root.vpnMessage === "") root.vpnMessage = strings.t("error.vpnStatus")
+        root.vpnStatusError = String(vpnListError.text || "").trim().slice(0, 220)
+        if (root.vpnStatusError === "") root.vpnStatusError = strings.t("error.vpnStatus")
         return
       }
+      root.vpnStatusError = ""
       root.vpnProfiles = result
     }
   }
@@ -1149,7 +1153,10 @@ Ui.Panel {
     repeat: true
     triggeredOnStart: true
     running: root.opened
-    onTriggered: root.refreshTailscale()
+    onTriggered: {
+      root.refreshTailscale()
+      root.refreshVpn(true)
+    }
   }
 
   Process {
@@ -2974,7 +2981,8 @@ Ui.Panel {
 
                   Text {
                     Layout.fillWidth: true
-                    visible: root.vpnKnown && root.vpnProfiles.length === 0 && root.vpnMessage === ""
+                    visible: root.vpnKnown && root.vpnProfiles.length === 0
+                      && root.vpnMessage === "" && root.vpnStatusError === ""
                     textFormat: Text.PlainText
                     text: strings.t("vpn.none")
                     color: Commons.Color.foreground
@@ -2995,10 +3003,10 @@ Ui.Panel {
 
                   Text {
                     Layout.fillWidth: true
-                    visible: root.vpnMessage !== ""
+                    visible: root.vpnStatusError !== "" || root.vpnMessage !== ""
                     textFormat: Text.PlainText
-                    text: root.vpnMessage
-                    color: root.vpnMessage === strings.t("vpn.actionSucceeded")
+                    text: root.vpnStatusError !== "" ? root.vpnStatusError : root.vpnMessage
+                    color: root.vpnStatusError === "" && root.vpnMessage === strings.t("vpn.actionSucceeded")
                       ? Commons.Color.accent : Commons.Color.urgent
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
