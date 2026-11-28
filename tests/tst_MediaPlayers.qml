@@ -118,4 +118,18 @@ TestCase {
     view.streams = []
     tryCompare(button, "enabled", false)
   }
+
+  function test_compact_card_keeps_artwork_and_color() {
+    var view = createTemporaryObject(playersComponent, this)
+    view.players = [{ identity: "Player", trackTitle: "Example track", trackArtist: "Artist",
+      trackArtUrl: Qt.resolvedUrl("fixtures/media-art.svg"),
+      canGoPrevious: true, canTogglePlaying: true, canGoNext: true }]
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() { return visibleCards(cards).length === 1 })
+    var card = visibleCards(cards)[0]
+    tryVerify(function() { return card.hasArt })
+    tryVerify(function() { return card.tint.b > card.tint.r * 2 })
+    verify(card.implicitHeight <= 105)
+    verify(findChild(card, "playButton").enabled)
+  }
 }

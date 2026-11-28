@@ -28,7 +28,7 @@ Rectangle {
   visible: !isProxy && (player
     ? (title !== "" || artist !== "" || artUrl !== "" || player.isPlaying)
     : !!stream && title !== "")
-  implicitHeight: content.implicitHeight + Style.space(24)
+  implicitHeight: content.implicitHeight + Style.space(16)
   radius: Math.max(Style.cornerRadius, Style.space(14))
   color: root.baseFill
 
@@ -87,12 +87,12 @@ Rectangle {
   RowLayout {
     id: content
     anchors.fill: parent
-    anchors.margins: Style.space(12)
-    spacing: Style.space(12)
+    anchors.margins: Style.space(8)
+    spacing: Style.space(8)
 
     Item {
-      Layout.preferredWidth: Style.space(64)
-      Layout.preferredHeight: Style.space(64)
+      Layout.preferredWidth: Style.space(56)
+      Layout.preferredHeight: Style.space(56)
       Layout.alignment: Qt.AlignVCenter
 
       Rectangle {
@@ -188,6 +188,8 @@ Rectangle {
 
         IconButton {
           objectName: "previousButton"
+          implicitWidth: Style.space(28)
+          implicitHeight: Style.space(28)
           glyph: "\uf048"
           enabled: !!root.player && root.player.canGoPrevious
           onClicked: root.player.previous()
@@ -195,6 +197,8 @@ Rectangle {
 
         IconButton {
           objectName: "playButton"
+          implicitWidth: Style.space(28)
+          implicitHeight: Style.space(28)
           glyph: root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b")
             : root.stream && root.stream.playing ? "\uf04c" : "\uf04b"
           enabled: !!root.player && root.player.canTogglePlaying
@@ -203,6 +207,8 @@ Rectangle {
 
         IconButton {
           objectName: "nextButton"
+          implicitWidth: Style.space(28)
+          implicitHeight: Style.space(28)
           glyph: "\uf051"
           enabled: !!root.player && root.player.canGoNext
           onClicked: root.player.next()
@@ -210,6 +216,8 @@ Rectangle {
 
         IconButton {
           objectName: "playerMuteButton"
+          implicitWidth: Style.space(28)
+          implicitHeight: Style.space(28)
           glyph: root.stream && root.stream.muted ? "\uf6a9" : "\uf028"
           enabled: !!root.stream && !root.streamMuteBusy
           Accessible.name: root.strings ? root.strings.t(root.stream
