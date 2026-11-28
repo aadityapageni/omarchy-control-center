@@ -634,6 +634,7 @@ Ui.Panel {
       })
     } else {
       sliderDragging = false
+      powerProfilesExpanded = false
       stopWifiScan()
       stopBluetoothScan()
       if (bar && bar.activePopout === (hostWidget || root))
@@ -1836,31 +1837,23 @@ Ui.Panel {
                     id: batteryContent
                     anchors.fill: parent
                     anchors.margins: Style.space(12)
-                    spacing: Style.space(10)
+                    spacing: 0
 
                     RowLayout {
                       Layout.fillWidth: true
                       spacing: Style.space(10)
 
-                      Rectangle {
+                      BatteryGauge {
                         Layout.preferredWidth: Style.space(36)
                         Layout.preferredHeight: Style.space(36)
-                        radius: width / 2
-                        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
-                                       Commons.Color.foreground.b, 0.1)
-
-                        Text {
-                          anchors.centerIn: parent
-                          textFormat: Text.PlainText
-                          text: root.systemBatteryCharging ? "\uf0e7"
-                            : root.systemBatteryPercent > 85 ? "\uf240"
-                            : root.systemBatteryPercent > 60 ? "\uf241"
-                            : root.systemBatteryPercent > 35 ? "\uf242"
-                            : root.systemBatteryPercent > 10 ? "\uf243" : "\uf244"
-                          color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
-                            ? Commons.Color.urgent : Commons.Color.accent
-                          font.family: "CaskaydiaMono Nerd Font"
-                          font.pixelSize: Style.space(18)
+                        batteryAvailable: root.systemBatteryAvailable
+                        percent: root.systemBatteryPercent
+                        pluggedIn: !UPower.onBattery
+                        expanded: root.powerProfilesExpanded
+                        accessibleLabel: strings.t("battery.profiles")
+                        onClicked: {
+                          root.powerProfilesExpanded = !root.powerProfilesExpanded
+                          if (root.powerProfilesExpanded) root.refreshPowerProfiles()
                         }
                       }
 
@@ -1903,65 +1896,70 @@ Ui.Panel {
                         font.bold: true
                       }
 
-                      IconButton {
-                        glyph: root.powerProfilesExpanded ? "\uf077" : "\uf078"
-                        Accessible.name: strings.t("battery.profiles")
-                        onClicked: {
-                          root.powerProfilesExpanded = !root.powerProfilesExpanded
-                          if (root.powerProfilesExpanded) root.refreshPowerProfiles()
-                        }
-                      }
                     }
 
-                    RowLayout {
+                    ExpandableSection {
                       Layout.fillWidth: true
-                      visible: root.powerProfilesExpanded && root.availablePowerProfiles.length > 0
-                      spacing: Style.space(4)
+                      expanded: root.powerProfilesExpanded
+                      expandedHeight: profileOptions.implicitHeight + Style.space(10)
 
-                      Repeater {
-                        model: root.availablePowerProfiles
-                        Button {
-                          required property string modelData
+                      ColumnLayout {
+                        id: profileOptions
+                        width: parent.width
+                        y: Style.space(10)
+                        spacing: Style.space(4)
+
+                        RowLayout {
                           Layout.fillWidth: true
-                          padding: Style.space(6)
-                          enabled: !powerProfileListProcess.running && !powerProfileSetProcess.running
-                            && modelData !== root.activePowerProfile
-                          background: Rectangle {
-                            radius: Style.cornerRadius
-                            color: modelData === root.activePowerProfile
-                              ? Commons.Color.accent : Qt.rgba(Commons.Color.foreground.r,
-                                Commons.Color.foreground.g, Commons.Color.foreground.b, 0.1)
+                          visible: root.availablePowerProfiles.length > 0
+                          spacing: Style.space(4)
+
+                          Repeater {
+                            model: root.availablePowerProfiles
+                            Button {
+                              required property string modelData
+                              Layout.fillWidth: true
+                              padding: Style.space(6)
+                              enabled: !powerProfileListProcess.running && !powerProfileSetProcess.running
+                                && modelData !== root.activePowerProfile
+                              background: Rectangle {
+                                radius: Style.cornerRadius
+                                color: modelData === root.activePowerProfile
+                                  ? Commons.Color.accent : Qt.rgba(Commons.Color.foreground.r,
+                                    Commons.Color.foreground.g, Commons.Color.foreground.b, 0.1)
+                              }
+                              contentItem: Text {
+                                textFormat: Text.PlainText
+                                text: strings.t("battery.profile." + modelData)
+                                color: modelData === root.activePowerProfile
+                                  ? Commons.Color.background : Commons.Color.foreground
+                                font.family: Style.font.family
+                                font.pixelSize: Style.font.bodySmall
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                              }
+                              onClicked: root.setPowerProfile(modelData)
+                            }
                           }
-                          contentItem: Text {
-                            textFormat: Text.PlainText
-                            text: strings.t("battery.profile." + modelData)
-                            color: modelData === root.activePowerProfile
-                              ? Commons.Color.background : Commons.Color.foreground
-                            font.family: Style.font.family
-                            font.pixelSize: Style.font.bodySmall
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                          }
-                          onClicked: root.setPowerProfile(modelData)
+                        }
+
+                        Text {
+                          Layout.fillWidth: true
+                          visible: root.powerProfileErrorKey !== "" || root.availablePowerProfiles.length === 0
+                          textFormat: Text.PlainText
+                          text: strings.t(root.powerProfileErrorKey !== ""
+                            ? root.powerProfileErrorKey : "state.checking")
+                          color: root.powerProfileErrorKey !== "" ? Commons.Color.urgent : Commons.Color.foreground
+                          font.family: Style.font.family
+                          font.pixelSize: Style.font.bodySmall
+                          wrapMode: Text.Wrap
                         }
                       }
-                    }
-
-                    Text {
-                      Layout.fillWidth: true
-                      visible: root.powerProfilesExpanded
-                        && (root.powerProfileErrorKey !== "" || root.availablePowerProfiles.length === 0)
-                      textFormat: Text.PlainText
-                      text: strings.t(root.powerProfileErrorKey !== ""
-                        ? root.powerProfileErrorKey : "state.checking")
-                      color: root.powerProfileErrorKey !== "" ? Commons.Color.urgent : Commons.Color.foreground
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.bodySmall
-                      wrapMode: Text.Wrap
                     }
 
                     SystemMetrics {
                       Layout.fillWidth: true
+                      Layout.topMargin: Style.space(10)
                       active: root.opened && root.page === "home"
                       strings: strings
                     }
