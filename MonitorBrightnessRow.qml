@@ -13,6 +13,7 @@ Item {
   property var bar: null
   property string monitorName: ""
   property bool focused: false
+  property bool showName: false
   readonly property bool dragging: brightnessSlider.dragging
   property int percent: 0
   property bool available: false
@@ -95,57 +96,61 @@ Item {
     id: content
     anchors.left: parent.left
     anchors.right: parent.right
-    spacing: Style.space(5)
+    spacing: Style.space(4)
+
+    Text {
+      Layout.fillWidth: true
+      visible: root.showName
+      textFormat: Text.PlainText
+      text: root.monitorName
+      color: Commons.Color.foreground
+      opacity: 0.7
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
 
     RowLayout {
       Layout.fillWidth: true
-      spacing: Style.space(8)
+      spacing: Style.space(12)
 
       Text {
-        Layout.fillWidth: true
+        Layout.preferredWidth: Style.space(24)
+        horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.monitorName
+        text: "\uf185"
         color: Commons.Color.foreground
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.bold: true
-        elide: Text.ElideRight
+        opacity: root.available ? 0.9 : 0.4
+        font.family: "CaskaydiaMono Nerd Font"
+        font.pixelSize: Style.space(18)
+      }
+
+      Ui.PanelSlider {
+        id: brightnessSlider
+        bar: root.bar
+        Layout.fillWidth: true
+        minimum: 0
+        maximum: 100
+        step: 1
+        integer: true
+        value: root.percent
+        enabled: root.available
+        onMoved: function(value) { root.queueBrightness(value) }
+        onReleased: function(value) {
+          writeDebounce.stop()
+          root.applyBrightness(Model.clampPercent(value))
+        }
       }
 
       Text {
-        visible: root.focused
+        Layout.preferredWidth: Style.space(40)
+        horizontalAlignment: Text.AlignRight
         textFormat: Text.PlainText
-        text: strings.t("display.primary")
-        color: Commons.Color.accent
+        text: root.available ? Commons.I18n.formatNumber(root.percent) + "%" : "–"
+        color: Commons.Color.foreground
+        opacity: 0.75
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: root.available
-          ? Commons.I18n.formatNumber(root.percent) + "%"
-          : strings.t("state.unavailable")
-        color: Commons.Color.muted
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-      }
-    }
-
-    Ui.PanelSlider {
-      id: brightnessSlider
-      bar: root.bar
-      Layout.fillWidth: true
-      minimum: 0
-      maximum: 100
-      step: 1
-      integer: true
-      value: root.percent
-      enabled: root.available
-      onMoved: function(value) { root.queueBrightness(value) }
-      onReleased: function(value) {
-        writeDebounce.stop()
-        root.applyBrightness(Model.clampPercent(value))
       }
     }
 

@@ -17,7 +17,7 @@ Item {
   property bool arrowEnabled: true
 
   implicitWidth: Style.space(120)
-  implicitHeight: Style.space(56)
+  implicitHeight: Style.space(64)
 
   signal clicked()
   signal arrowClicked()
@@ -37,7 +37,7 @@ Item {
           : root.hovered
             ? Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent)
             : Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
-    radius: Style.cornerRadius
+    radius: Math.max(Style.cornerRadius, Style.space(14))
     borderSpec: root.focused
       ? Border.controlSpec("focus", Commons.Color.foreground, Commons.Color.accent)
       : Border.none()
@@ -56,25 +56,34 @@ Item {
       Layout.fillWidth: true
       Layout.fillHeight: true
       Layout.minimumWidth: 0
-      padding: Style.space(9)
+      padding: Style.space(10)
       hoverEnabled: true
       enabled: root.enabled && root.toggleEnabled
       background: null
 
       contentItem: RowLayout {
-        spacing: Style.space(7)
+        spacing: Style.space(10)
 
-        Text {
+        Rectangle {
           Layout.alignment: Qt.AlignVCenter
-          textFormat: Text.PlainText
-          text: root.symbol
-          color: root.active ? Commons.Color.background
-            : Commons.Color.foreground
-          opacity: toggleButton.enabled || root.active ? 1 : 0.58
-          Layout.preferredWidth: Style.space(30)
-          horizontalAlignment: Text.AlignHCenter
-          font.family: "CaskaydiaMono Nerd Font"
-          font.pixelSize: Style.space(24)
+          Layout.preferredWidth: Style.space(36)
+          Layout.preferredHeight: Style.space(36)
+          radius: width / 2
+          color: root.active
+            ? Qt.rgba(Commons.Color.background.r, Commons.Color.background.g,
+                      Commons.Color.background.b, 0.18)
+            : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
+                      Commons.Color.foreground.b, 0.1)
+
+          Text {
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: root.symbol
+            color: root.active ? Commons.Color.background : Commons.Color.foreground
+            opacity: toggleButton.enabled || root.active ? 1 : 0.5
+            font.family: "CaskaydiaMono Nerd Font"
+            font.pixelSize: Style.space(18)
+          }
         }
 
         ColumnLayout {
@@ -98,7 +107,7 @@ Item {
             textFormat: Text.PlainText
             text: root.status
             color: root.active ? Commons.Color.background : Commons.Color.foreground
-            opacity: root.active ? 0.78 : 0.68
+            opacity: root.active ? 0.82 : 0.72
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
             elide: Text.ElideRight
@@ -109,22 +118,12 @@ Item {
       onClicked: root.clicked()
     }
 
-    Rectangle {
-      visible: root.showArrow
-      Layout.fillHeight: true
-      Layout.preferredWidth: Math.max(1, Style.space(1))
-      Layout.topMargin: Style.space(12)
-      Layout.bottomMargin: Style.space(12)
-      color: root.active ? Commons.Color.background : Commons.Color.muted
-      opacity: root.active ? 0.45 : 0.35
-    }
-
     Controls.Button {
       id: arrowButton
       visible: root.showArrow
       Layout.fillHeight: true
-      Layout.preferredWidth: Style.space(44)
-      Layout.minimumWidth: Style.space(44)
+      Layout.preferredWidth: Style.space(32)
+      Layout.minimumWidth: Style.space(32)
       padding: 0
       hoverEnabled: true
       enabled: root.enabled && root.arrowEnabled

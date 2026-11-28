@@ -448,6 +448,14 @@ Ui.Panel {
     wifiTcpipProcess.running = true
   }
 
+  function phoneTileStatus() {
+    if (wifiMirrorBusy) return strings.t("phone.mirrorConnecting")
+    if (!availablePhone) return strings.t(phoneStatusKey())
+    var battery = availablePhoneBatteryLoader.item
+    var label = battery && battery.available ? phoneBatteryLabel(battery) : ""
+    return label === "" ? availablePhone.name : availablePhone.name + " · " + label
+  }
+
   function batteryRemainingLabel() {
     if (!systemBatteryDischarging) return ""
     if (!systemBatteryTimeRemaining) return strings.t("battery.remainingUnknown")
@@ -1053,43 +1061,26 @@ Ui.Panel {
               Layout.fillWidth: true
               spacing: Style.space(8)
 
-              Ui.Button {
+              IconButton {
                 visible: root.page !== "home"
-                text: strings.t("panel.back")
+                glyph: Commons.I18n.rightToLeft ? "\uf105" : "\uf104"
                 onClicked: root.page = "home"
               }
 
-              ColumnLayout {
+              Text {
                 Layout.fillWidth: true
-                spacing: Style.space(2)
-
-                Text {
-                  Layout.fillWidth: true
-                  textFormat: Text.PlainText
-                  text: root.displayPageTitle
-                  color: Commons.Color.foreground
-                  font.family: root.bar && root.bar.fontFamily !== ""
-                    ? root.bar.fontFamily : Style.font.family
-                  font.pixelSize: Style.font.subtitle
-                  font.bold: true
-                  elide: Text.ElideRight
-                }
-
-                Text {
-                  Layout.fillWidth: true
-                  visible: root.page === "home"
-                  textFormat: Text.PlainText
-                  text: strings.t("panel.subtitle")
-                  color: Commons.Color.foreground
-                  opacity: 0.68
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
-                  elide: Text.ElideRight
-                }
+                textFormat: Text.PlainText
+                text: root.displayPageTitle
+                color: Commons.Color.foreground
+                font.family: root.bar && root.bar.fontFamily !== ""
+                  ? root.bar.fontFamily : Style.font.family
+                font.pixelSize: Style.font.title
+                font.bold: true
+                elide: Text.ElideRight
               }
 
-              Ui.Button {
-                text: strings.t("panel.close")
+              IconButton {
+                glyph: "\uf00d"
                 onClicked: root.close()
               }
             }
@@ -1103,198 +1094,60 @@ Ui.Panel {
                 : root.page === "wifi" ? 4
                 : root.page === "bluetooth" ? 5 : 0
 
-              ScrollView {
-                id: homeScroll
-                clip: true
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
-                Binding {
-                  target: homeScroll.contentItem
-                  property: "interactive"
-                  value: !root.sliderDragging
-                }
+              ColumnLayout {
+                id: homePage
+                spacing: Style.space(14)
 
-                GridLayout {
-                  width: homeScroll.availableWidth
-                  columns: 1
-                  rowSpacing: Style.space(10)
-                  columnSpacing: 0
+                Rectangle {
+                  Layout.fillWidth: true
+                  implicitHeight: slidersContent.implicitHeight + Style.space(32)
+                  radius: Math.max(Style.cornerRadius, Style.space(14))
+                  color: root.cardFill
 
-                  Rectangle {
-                    Layout.fillWidth: true
-                    Layout.row: 3
-                    implicitHeight: quickContent.implicitHeight + Style.space(24)
-                    radius: Style.cornerRadius
-                    color: root.cardFill
-                    border.width: root.cardBorderWidth
-                    border.color: root.cardBorder
+                  ColumnLayout {
+                    id: slidersContent
+                    anchors.fill: parent
+                    anchors.margins: Style.space(16)
+                    spacing: Style.space(14)
 
-                    ColumnLayout {
-                      id: quickContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(8)
-
-                      Text {
+                    Repeater {
+                      id: displayRepeater
+                      model: root.monitors
+                      MonitorBrightnessRow {
+                        required property var modelData
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: strings.t("panel.quickSettings")
-                        color: Commons.Color.foreground
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.body
-                        font.bold: true
-                      }
-
-                      GridLayout {
-                        Layout.fillWidth: true
-                        columns: 1
-                        rowSpacing: Style.space(7)
-                        columnSpacing: Style.space(7)
-
-                        QuickTile {
-                          Layout.fillWidth: true
-                          Layout.minimumWidth: 0
-                          showArrow: true
-                          toggleEnabled: root.wifiAvailable
-                          arrowEnabled: root.wifiAvailable
-                          title: strings.t("control.wifi")
-                          symbol: "\uf1eb"
-                          active: root.wifiAvailable && Networking.wifiEnabled
-                          status: root.wifiQuickStatus
-                          onClicked: root.toggleWifi()
-                          onArrowClicked: {
-                            root.page = "wifi"
-                            root.startWifiScan()
-                          }
-                        }
-
-                        QuickTile {
-                          Layout.fillWidth: true
-                          Layout.minimumWidth: 0
-                          showArrow: true
-                          toggleEnabled: !!root.bluetoothAdapter && !bluetoothProcess.running
-                          arrowEnabled: !!root.bluetoothAdapter
-                          title: strings.t("control.bluetooth")
-                          symbol: "\uf293"
-                          active: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
-                          status: root.bluetoothQuickStatus
-                          onClicked: root.toggleBluetooth()
-                          onArrowClicked: {
-                            root.page = "bluetooth"
-                            root.startBluetoothScan()
-                          }
-                        }
-
-                        QuickTile {
-                          Layout.fillWidth: true
-                          Layout.minimumWidth: 0
-                          title: strings.t("control.vpn")
-                          symbol: "\uf132"
-                          active: root.vpnConnected
-                          status: root.vpnStatusText()
-                          onClicked: {
-                            root.page = "vpn"
-                            root.refreshVpn()
-                          }
-                        }
+                        bar: root.bar
+                        monitorName: String(modelData.name || "")
+                        focused: !!modelData.focused
+                        showName: root.monitors.length > 1
+                        onDraggingChanged: root.sliderDragging = dragging
+                        Component.onCompleted: if (root.opened) refresh()
                       }
                     }
-                  }
 
-                  Rectangle {
-                    Layout.fillWidth: true
-                    Layout.row: 0
-                    implicitHeight: displayContent.implicitHeight + Style.space(24)
-                    radius: Style.cornerRadius
-                    color: root.cardFill
-                    border.width: root.cardBorderWidth
-                    border.color: root.cardBorder
+                    RowLayout {
+                      Layout.fillWidth: true
+                      spacing: Style.space(12)
 
-                    ColumnLayout {
-                      id: displayContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(10)
-
-                      Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: strings.t("panel.displays")
-                        color: Commons.Color.foreground
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.body
-                        font.bold: true
-                      }
-
-                      Repeater {
-                        id: displayRepeater
-                        model: root.monitors
-                        MonitorBrightnessRow {
-                          required property var modelData
-                          Layout.fillWidth: true
-                          bar: root.bar
-                          monitorName: String(modelData.name || "")
-                          focused: !!modelData.focused
-                          onDraggingChanged: root.sliderDragging = dragging
-                          Component.onCompleted: if (root.opened) refresh()
-                        }
-                      }
-
-                      Text {
-                        Layout.fillWidth: true
-                        visible: root.monitors.length === 0
-                        textFormat: Text.PlainText
-                        text: strings.t("display.none")
-                        color: Commons.Color.muted
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.bodySmall
-                      }
-                    }
-                  }
-
-                  Rectangle {
-                    Layout.fillWidth: true
-                    Layout.row: 1
-                    implicitHeight: audioContent.implicitHeight + Style.space(24)
-                    radius: Style.cornerRadius
-                    color: root.cardFill
-                    border.width: root.cardBorderWidth
-                    border.color: root.cardBorder
-
-                    ColumnLayout {
-                      id: audioContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(8)
-
-                      RowLayout {
-                        Layout.fillWidth: true
-
-                        Text {
-                          Layout.fillWidth: true
+                      Button {
+                        id: muteButton
+                        Layout.preferredWidth: Style.space(24)
+                        Layout.preferredHeight: Style.space(24)
+                        padding: 0
+                        enabled: root.audioAvailable
+                        background: null
+                        contentItem: Text {
                           textFormat: Text.PlainText
-                          text: strings.t("panel.audio")
+                          text: root.audioMuted ? "\uf026" : "\uf028"
                           color: Commons.Color.foreground
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.body
-                          font.bold: true
+                          opacity: !root.audioAvailable ? 0.4 : root.audioMuted ? 0.55 : 0.9
+                          font.family: "CaskaydiaMono Nerd Font"
+                          font.pixelSize: Style.space(18)
+                          horizontalAlignment: Text.AlignHCenter
+                          verticalAlignment: Text.AlignVCenter
                         }
-
-                        Text {
-                          textFormat: Text.PlainText
-                          text: root.audioAvailable
-                            ? Commons.I18n.formatNumber(Math.round(Math.min(1, root.audioVolume) * 100)) + "%"
-                            : strings.t("state.unavailable")
-                          color: Commons.Color.muted
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.bodySmall
-                        }
-
-                        Ui.Button {
-                          text: root.audioMuted ? strings.t("audio.unmute") : strings.t("audio.mute")
-                          enabled: root.audioAvailable
-                          onClicked: if (root.audioAvailable)
-                            root.audioSink.audio.muted = !root.audioMuted
-                        }
+                        onClicked: if (root.audioAvailable)
+                          root.audioSink.audio.muted = !root.audioMuted
                       }
 
                       Ui.PanelSlider {
@@ -1311,265 +1164,299 @@ Ui.Panel {
                         onMoved: function(value) { root.setAudioVolume(value) }
                       }
 
-                      Ui.Button {
-                        Layout.fillWidth: true
-                        text: root.audioSinkIndex >= 0
-                          ? root.audioSinkOptions[root.audioSinkIndex].label
-                          : strings.t("audio.noOutputs")
-                        fontSize: Style.font.bodySmall
-                        leftAlign: true
-                        enabled: root.audioSinkOptions.length > 0 && !audioDeviceProcess.running
-                        onClicked: root.audioOutputMenuOpen = !root.audioOutputMenuOpen
-                      }
-
-                      ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.audioOutputMenuOpen
-                        spacing: Style.space(3)
-
-                        Repeater {
-                          model: root.audioSinkOptions
-                          Ui.Button {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            text: modelData.label
-                            fontSize: Style.font.bodySmall
-                            leftAlign: true
-                            active: index === root.audioSinkIndex
-                            enabled: !audioDeviceProcess.running
-                            onClicked: {
-                              root.setDefaultSink(modelData.node)
-                              root.audioOutputMenuOpen = false
-                            }
-                          }
-                        }
+                      Text {
+                        Layout.preferredWidth: Style.space(40)
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                        text: root.audioAvailable
+                          ? Commons.I18n.formatNumber(Math.round(Math.min(1, root.audioVolume) * 100)) + "%"
+                          : "–"
+                        color: Commons.Color.foreground
+                        opacity: 0.75
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
                       }
                     }
-                  }
 
-                  Rectangle {
-                    Layout.fillWidth: true
-                    Layout.row: 4
-                    implicitHeight: phoneContent.implicitHeight + Style.space(24)
-                    radius: Style.cornerRadius
-                    color: root.cardFill
-                    border.width: root.cardBorderWidth
-                    border.color: root.cardBorder
-
-                    ColumnLayout {
-                      id: phoneContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(7)
-
-                      RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.space(8)
-
-                        ColumnLayout {
-                          Layout.fillWidth: true
-                          spacing: Style.space(3)
-
-                          Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: strings.t("panel.phone")
-                            color: Commons.Color.foreground
-                            font.family: Style.font.family
-                            font.pixelSize: Style.font.body
-                            font.bold: true
-                          }
-
-                          Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: root.availablePhone
-                              ? root.availablePhone.name
-                              : strings.t(root.phoneStatusKey())
-                            color: Commons.Color.muted
-                            font.family: Style.font.family
-                            font.pixelSize: Style.font.bodySmall
-                            elide: Text.ElideRight
-                          }
-                        }
-
-                        RowLayout {
-                          spacing: Style.space(6)
-
-                          Ui.Button {
-                            text: strings.t("phone.mirror")
-                            enabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
-                            onClicked: {
-                              root.page = "phone"
-                              root.mirrorPhoneAuto()
-                            }
-                          }
-
-                          Ui.Button {
-                            text: strings.t("panel.more")
-                            onClicked: {
-                              root.page = "phone"
-                              root.refreshPhoneMirrors()
-                            }
-                          }
-                        }
-                      }
-
-                      RowLayout {
-                        visible: !!root.availablePhone
-                        Layout.fillWidth: true
+                    Button {
+                      Layout.fillWidth: true
+                      Layout.preferredHeight: Style.space(26)
+                      padding: 0
+                      hoverEnabled: true
+                      enabled: root.audioSinkOptions.length > 0 && !audioDeviceProcess.running
+                      background: null
+                      contentItem: RowLayout {
                         spacing: Style.space(6)
 
                         Text {
+                          Layout.fillWidth: true
                           textFormat: Text.PlainText
-                          text: strings.t("battery.phone")
-                          color: Commons.Color.muted
+                          text: root.audioSinkIndex >= 0
+                            ? root.audioSinkOptions[root.audioSinkIndex].label
+                            : strings.t("audio.noOutputs")
+                          color: Commons.Color.foreground
+                          opacity: 0.7
                           font.family: Style.font.family
                           font.pixelSize: Style.font.bodySmall
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Loader {
-                          id: availablePhoneBatteryLoader
-                          active: !!root.availablePhone
-                          source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
-                          visible: false
-                        }
-
-                        Binding {
-                          target: availablePhoneBatteryLoader.item
-                          property: "deviceId"
-                          value: root.availablePhone ? root.availablePhone.id : ""
-                          when: !!availablePhoneBatteryLoader.item
+                          elide: Text.ElideRight
                         }
 
                         Text {
                           textFormat: Text.PlainText
-                          text: root.phoneBatteryLabel(availablePhoneBatteryLoader.item)
-                          color: availablePhoneBatteryLoader.item
-                            && availablePhoneBatteryLoader.item.available
-                            ? Commons.Color.foreground : Commons.Color.muted
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.bodySmall
+                          text: root.audioOutputMenuOpen ? "\uf106" : "\uf107"
+                          color: Commons.Color.foreground
+                          opacity: 0.7
+                          font.family: "CaskaydiaMono Nerd Font"
+                          font.pixelSize: Style.space(14)
                         }
                       }
+                      onClicked: root.audioOutputMenuOpen = !root.audioOutputMenuOpen
                     }
-                  }
-
-                  Rectangle {
-                    Layout.fillWidth: true
-                    Layout.row: 5
-                    implicitHeight: notificationsContent.implicitHeight + Style.space(24)
-                    radius: Style.cornerRadius
-                    color: root.cardFill
-                    border.width: root.cardBorderWidth
-                    border.color: root.cardBorder
 
                     ColumnLayout {
-                      id: notificationsContent
-                      anchors.fill: parent
-                      anchors.margins: Style.space(12)
-                      spacing: Style.space(8)
-
-                      RowLayout {
-                        Layout.fillWidth: true
-
-                        Text {
-                          Layout.fillWidth: true
-                          textFormat: Text.PlainText
-                          text: strings.t("panel.recentNotifications")
-                          color: Commons.Color.foreground
-                          font.family: Style.font.family
-                          font.pixelSize: Style.font.body
-                          font.bold: true
-                        }
-
-                        Ui.Button {
-                          text: strings.t("panel.viewAll")
-                          onClicked: root.page = "notifications"
-                        }
-                      }
+                      Layout.fillWidth: true
+                      visible: root.audioOutputMenuOpen
+                      spacing: Style.space(3)
 
                       Repeater {
-                        model: root.notificationRows.slice(0, 3)
-                        delegate: Rectangle {
+                        model: root.audioSinkOptions
+                        Ui.Button {
                           required property var modelData
+                          required property int index
                           Layout.fillWidth: true
-                          implicitHeight: notificationContent.implicitHeight + Style.space(14)
-                          radius: Math.min(Style.cornerRadius, Style.space(8))
-                          color: root.cardFill
-                          border.width: root.cardBorderWidth
-                          border.color: root.cardBorder
-
-                          ColumnLayout {
-                            id: notificationContent
-                            anchors.fill: parent
-                            anchors.margins: Style.space(7)
-                            spacing: Style.space(3)
-
-                            Text {
-                              Layout.fillWidth: true
-                              textFormat: Text.PlainText
-                              text: modelData.app
-                              visible: modelData.app !== ""
-                              color: Commons.Color.muted
-                              font.family: Style.font.family
-                              font.pixelSize: Style.font.bodySmall
-                              elide: Text.ElideRight
-                            }
-
-                            Text {
-                              Layout.fillWidth: true
-                              textFormat: Text.PlainText
-                              text: modelData.summary
-                              color: Commons.Color.foreground
-                              font.family: Style.font.family
-                              font.pixelSize: Style.font.body
-                              font.bold: true
-                              wrapMode: Text.WordWrap
-                            }
-
-                            Text {
-                              Layout.fillWidth: true
-                              visible: modelData.body !== ""
-                              textFormat: Text.PlainText
-                              text: modelData.body
-                              color: Commons.Color.muted
-                              font.family: Style.font.family
-                              font.pixelSize: Style.font.bodySmall
-                              wrapMode: Text.WordWrap
-                            }
+                          text: modelData.label
+                          fontSize: Style.font.bodySmall
+                          leftAlign: true
+                          active: index === root.audioSinkIndex
+                          enabled: !audioDeviceProcess.running
+                          onClicked: {
+                            root.setDefaultSink(modelData.node)
+                            root.audioOutputMenuOpen = false
                           }
                         }
                       }
+                    }
+
+                    Text {
+                      Layout.fillWidth: true
+                      visible: root.monitors.length === 0
+                      textFormat: Text.PlainText
+                      text: strings.t("display.none")
+                      color: Commons.Color.foreground
+                      opacity: 0.7
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                    }
+                  }
+                }
+
+                GridLayout {
+                  Layout.fillWidth: true
+                  columns: 2
+                  rowSpacing: Style.space(8)
+                  columnSpacing: Style.space(8)
+                  uniformCellWidths: true
+
+                  QuickTile {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    showArrow: true
+                    toggleEnabled: root.wifiAvailable
+                    arrowEnabled: root.wifiAvailable
+                    title: strings.t("control.wifi")
+                    symbol: "\uf1eb"
+                    active: root.wifiAvailable && Networking.wifiEnabled
+                    status: root.wifiQuickStatus
+                    onClicked: root.toggleWifi()
+                    onArrowClicked: {
+                      root.page = "wifi"
+                      root.startWifiScan()
+                    }
+                  }
+
+                  QuickTile {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    showArrow: true
+                    toggleEnabled: !!root.bluetoothAdapter && !bluetoothProcess.running
+                    arrowEnabled: !!root.bluetoothAdapter
+                    title: strings.t("control.bluetooth")
+                    symbol: "\uf293"
+                    active: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
+                    status: root.bluetoothQuickStatus
+                    onClicked: root.toggleBluetooth()
+                    onArrowClicked: {
+                      root.page = "bluetooth"
+                      root.startBluetoothScan()
+                    }
+                  }
+
+                  QuickTile {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    title: strings.t("control.vpn")
+                    symbol: "\uf132"
+                    active: root.vpnConnected
+                    status: root.vpnStatusText()
+                    onClicked: {
+                      root.page = "vpn"
+                      root.refreshVpn()
+                    }
+                  }
+
+                  QuickTile {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    showArrow: true
+                    toggleEnabled: !root.wifiMirrorBusy && !phoneMirrorProcess.running
+                    title: strings.t("panel.phone")
+                    symbol: "\uf10b"
+                    active: phoneMirrorProcess.running || root.wifiMirrorBusy
+                    status: root.phoneTileStatus()
+                    onClicked: {
+                      root.page = "phone"
+                      root.mirrorPhoneAuto()
+                    }
+                    onArrowClicked: {
+                      root.page = "phone"
+                      root.refreshPhoneMirrors()
+                    }
+                  }
+
+                  Loader {
+                    id: availablePhoneBatteryLoader
+                    active: !!root.availablePhone
+                    source: active ? Qt.resolvedUrl("PhoneBattery.qml") : ""
+                    visible: false
+                  }
+
+                  Binding {
+                    target: availablePhoneBatteryLoader.item
+                    property: "deviceId"
+                    value: root.availablePhone ? root.availablePhone.id : ""
+                    when: !!availablePhoneBatteryLoader.item
+                  }
+                }
+
+                RowLayout {
+                  Layout.fillWidth: true
+                  Layout.topMargin: Style.space(4)
+
+                  Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: strings.t("page.notifications")
+                    color: Commons.Color.foreground
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+                  }
+
+                  Button {
+                    padding: Style.space(4)
+                    hoverEnabled: true
+                    background: null
+                    contentItem: Text {
+                      textFormat: Text.PlainText
+                      text: strings.t("panel.viewAll")
+                      color: Commons.Color.accent
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      font.bold: true
+                    }
+                    onClicked: root.page = "notifications"
+                  }
+                }
+
+                ListView {
+                  id: homeNotifications
+                  Layout.fillWidth: true
+                  Layout.fillHeight: true
+                  clip: true
+                  spacing: Style.space(8)
+                  boundsBehavior: Flickable.StopAtBounds
+                  model: root.notificationRows.slice(0, 12)
+                  ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                  delegate: Rectangle {
+                    required property var modelData
+                    width: ListView.view.width
+                    implicitHeight: notificationContent.implicitHeight + Style.space(24)
+                    radius: Math.max(Style.cornerRadius, Style.space(12))
+                    color: root.cardFill
+
+                    ColumnLayout {
+                      id: notificationContent
+                      anchors.fill: parent
+                      anchors.margins: Style.space(12)
+                      spacing: Style.space(3)
 
                       Text {
                         Layout.fillWidth: true
-                        visible: root.notificationRows.length === 0
+                        visible: modelData.app !== ""
                         textFormat: Text.PlainText
-                        text: strings.t(root.notificationHistoryAvailable
-                          ? "notifications.empty" : "error.notificationHistory")
-                        color: root.notificationHistoryAvailable
-                          ? Commons.Color.muted : Commons.Color.urgent
+                        text: modelData.app
+                        color: Commons.Color.accent
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
-                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
                       }
 
                       Text {
                         Layout.fillWidth: true
-                        visible: root.errorKey !== ""
                         textFormat: Text.PlainText
-                        text: root.errorKey === "" ? "" : strings.t(root.errorKey)
-                        color: Commons.Color.urgent
+                        text: modelData.summary
+                        color: Commons.Color.foreground
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.body
+                        font.bold: true
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                      }
+
+                      Text {
+                        Layout.fillWidth: true
+                        visible: modelData.body !== ""
+                        textFormat: Text.PlainText
+                        text: modelData.body
+                        color: Commons.Color.foreground
+                        opacity: 0.7
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
                         wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
                       }
                     }
                   }
+
+                  Text {
+                    anchors.centerIn: parent
+                    width: parent.width - Style.space(24)
+                    visible: root.notificationRows.length === 0
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: strings.t(root.notificationHistoryAvailable
+                      ? "notifications.empty" : "error.notificationHistory")
+                    color: root.notificationHistoryAvailable
+                      ? Commons.Color.foreground : Commons.Color.urgent
+                    opacity: root.notificationHistoryAvailable ? 0.6 : 1
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WordWrap
+                  }
+                }
+
+                Text {
+                  Layout.fillWidth: true
+                  visible: root.errorKey !== ""
+                  textFormat: Text.PlainText
+                  text: root.errorKey === "" ? "" : strings.t(root.errorKey)
+                  color: Commons.Color.urgent
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.WordWrap
                 }
               }
 
@@ -2408,13 +2295,26 @@ Ui.Panel {
                 anchors.margins: Style.space(12)
                 spacing: Style.space(10)
 
-                Text {
-                  textFormat: Text.PlainText
-                  text: "▰"
-                  color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
-                    ? Commons.Color.urgent : Commons.Color.accent
-                  font.family: Style.font.family
-                  font.pixelSize: Style.space(28)
+                Rectangle {
+                  Layout.preferredWidth: Style.space(36)
+                  Layout.preferredHeight: Style.space(36)
+                  radius: width / 2
+                  color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g,
+                                 Commons.Color.foreground.b, 0.1)
+
+                  Text {
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: root.systemBatteryCharging ? "\uf0e7"
+                      : root.systemBatteryPercent > 85 ? "\uf240"
+                      : root.systemBatteryPercent > 60 ? "\uf241"
+                      : root.systemBatteryPercent > 35 ? "\uf242"
+                      : root.systemBatteryPercent > 10 ? "\uf243" : "\uf244"
+                    color: root.systemBatteryAvailable && root.systemBatteryPercent <= 15
+                      ? Commons.Color.urgent : Commons.Color.accent
+                    font.family: "CaskaydiaMono Nerd Font"
+                    font.pixelSize: Style.space(18)
+                  }
                 }
 
                 ColumnLayout {
@@ -2436,7 +2336,8 @@ Ui.Panel {
                     textFormat: Text.PlainText
                     text: root.batteryStatusLabel()
                     color: root.systemBatteryDischarging
-                      ? Commons.Color.muted : Commons.Color.accent
+                      ? Commons.Color.foreground : Commons.Color.accent
+                    opacity: root.systemBatteryDischarging ? 0.7 : 1
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall
                     wrapMode: Text.WordWrap
