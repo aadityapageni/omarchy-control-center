@@ -52,11 +52,11 @@ remains in the bar layout, remove only that entry from `shell.json`.
   session override without changing saved profiles. Otherwise changes are
   runtime-only and may be replaced by a configuration reload.
 - Audio controls adjust volume, mute state, and the selected output device.
-- Media controls show each player exposed over MPRIS, with artwork and
-  playback controls. The media area scrolls when several players are present.
-  Audio streams are also shown as cards using `pactl`, with a mute button for
-  each stream, even when a browser exposes multiple tabs as one MPRIS player.
-  A stream matched to a player is shown only once. Stream-only cards use a
+- Media controls show players side by side, with artwork and playback controls
+  when available. Each browser has one card, preferring currently playing media;
+  other applications keep their own cards. The media area scrolls when needed.
+  Audio streams are also shown using `pactl`, with a mute button when a stream
+  can be identified. Stream-only cards use a
   placeholder and disable playback controls because audio streams do not
   expose artwork or playback actions; videos without an audio stream cannot
   be discovered this way.

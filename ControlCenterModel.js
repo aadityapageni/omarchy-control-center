@@ -300,13 +300,16 @@ function audioStreams(raw) {
         || typeof stream.mute !== "boolean") continue
     var title = String(stream.properties["media.name"] || "").trim().slice(0, 512)
     if (!title) continue
-    rows.push({
+    var row = {
       title: title,
       application: String(stream.properties["application.name"] || "").trim().slice(0, 128),
       id: stream.index,
       muted: stream.mute,
       playing: !stream.corked
-    })
+    }
+    var browser = mediaBrowserKey(String(stream.properties["application.process.binary"] || ""))
+    if (browser) row.browser = browser
+    rows.push(row)
   }
   rows.sort(function(a, b) { return Number(b.playing) - Number(a.playing) })
   return rows
@@ -347,6 +350,85 @@ function unmatchedAudioStreams(players, streams) {
   var result = []
   for (var j = 0; streams && j < streams.length; j++)
     if (matched.indexOf(streams[j].id) < 0) result.push(streams[j])
+  return result
+}
+
+function mediaBrowserKey(value) {
+  var text = String(value || "").toLowerCase()
+  var names = ["librewolf", "waterfox", "floorp", "firefox", "chromium", "brave",
+    "vivaldi", "opera", "microsoft-edge", "edge", "google-chrome", "chrome", "zen", "thor"]
+  for (var i = 0; i < names.length; i++) {
+    var name = names[i]
+    var pattern = new RegExp("(^|[^a-z0-9])" + name + "([^a-z0-9]|$)")
+    if (pattern.test(text)) {
+      if (name === "google-chrome") return "chrome"
+      if (name === "microsoft-edge") return "edge"
+      return name
+    }
+  }
+  return ""
+}
+
+function mediaCards(players, streams) {
+  var candidates = [], browserIndexes = {}
+  for (var i = 0; players && i < players.length; i++) {
+    var player = players[i]
+    if (!player || String(player.dbusName || "").indexOf("playerctld") >= 0
+        || !(player.trackTitle || player.trackArtist || player.trackArtUrl || player.isPlaying)) continue
+    candidates.push({
+      player: player,
+      stream: streamForPlayer(player, streams),
+      browser: mediaBrowserKey(player.identity) || mediaBrowserKey(player.desktopEntry)
+        || mediaBrowserKey(player.dbusName),
+      playing: !!player.isPlaying
+    })
+  }
+  var unmatched = unmatchedAudioStreams(candidates.map(function(card) { return card.player }), streams)
+  var claimed = []
+  for (var c = 0; c < candidates.length; c++) {
+    var candidate = candidates[c]
+    if (candidate.stream || candidate.browser) continue
+    var identity = String(candidate.player.identity || candidate.player.desktopEntry || "").trim().toLowerCase()
+    if (!identity) continue
+    var matchingPlayers = candidates.filter(function(other) {
+      return String(other.player.identity || other.player.desktopEntry || "").trim().toLowerCase() === identity
+    })
+    var genericStreams = unmatched.filter(function(item) {
+      var app = String(item.application || "").trim().toLowerCase()
+      return app === identity && String(item.title || "").trim().toLowerCase() === app
+    })
+    if (matchingPlayers.length === 1 && genericStreams.length === 1) {
+      candidate.stream = genericStreams[0]
+      claimed.push(genericStreams[0].id)
+    }
+  }
+  for (var j = 0; j < unmatched.length; j++) {
+    var stream = unmatched[j]
+    if (!stream || !stream.title || claimed.indexOf(stream.id) >= 0) continue
+    candidates.push({
+      player: null, stream: stream,
+      browser: stream.browser || mediaBrowserKey(stream.application),
+      playing: !!stream.playing
+    })
+  }
+  var result = []
+  for (var k = 0; k < candidates.length; k++) {
+    var card = candidates[k]
+    if (!card.browser) {
+      result.push(card)
+      continue
+    }
+    var index = browserIndexes[card.browser]
+    if (index === undefined) {
+      browserIndexes[card.browser] = result.length
+      result.push(card)
+    } else {
+      var current = result[index]
+      var score = (card.playing ? 2 : 0) + (card.player ? 1 : 0)
+      var currentScore = (current.playing ? 2 : 0) + (current.player ? 1 : 0)
+      if (score > currentScore) result[index] = card
+    }
+  }
   return result
 }
 

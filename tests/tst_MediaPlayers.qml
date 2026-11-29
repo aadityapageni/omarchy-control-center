@@ -18,6 +18,18 @@ TestCase {
     }
   }
 
+  Component {
+    id: browserPlayer
+    QtObject {
+      property string identity: "Zen"
+      property string trackTitle: ""
+      property bool isPlaying: false
+      property bool canGoPrevious: false
+      property bool canTogglePlaying: true
+      property bool canGoNext: false
+    }
+  }
+
   SignalSpy { id: muteSpy; signalName: "streamMuteRequested" }
 
   function visibleCards(cards) {
@@ -36,7 +48,11 @@ TestCase {
     var cards = findChild(view, "mediaCards")
     tryVerify(function() { return visibleCards(cards).length === 2 })
     verify(view.visible)
-    tryVerify(function() { return view.contentHeight > visibleCards(cards)[0].implicitHeight })
+    tryVerify(function() { return visibleCards(cards)[0].width > 0 && visibleCards(cards)[1].x > visibleCards(cards)[0].x })
+    compare(visibleCards(cards)[0].y, visibleCards(cards)[1].y)
+    verify(visibleCards(cards)[0].x + visibleCards(cards)[0].width <= visibleCards(cards)[1].x)
+    var lastButton = findChild(visibleCards(cards)[0], "playerMuteButton")
+    verify(lastButton.mapToItem(visibleCards(cards)[0], lastButton.width, 0).x <= visibleCards(cards)[0].width)
     verify(view.implicitHeight === view.contentHeight)
 
     view.maxHeight = 75
@@ -61,14 +77,15 @@ TestCase {
     compare(visibleCards(cards)[0].artist, "Artist only")
   }
 
-  function test_multiple_active_streams_are_listed() {
+  function test_browser_streams_are_consolidated() {
     var view = createTemporaryObject(playersComponent, this)
     view.strings = { t: function(key) {
       return key === "media.streamControlsUnavailable" ? "%1 - unavailable" : key
     } }
     view.streams = [
       { id: 1, muted: false, playing: true, application: "Zen", title: "Video one" },
-      { id: 2, muted: true, playing: false, application: "Zen", title: "Video two" }
+      { id: 2, muted: true, playing: false, application: "Zen", title: "Video two" },
+      { id: 3, muted: true, playing: true, application: "Spotify", title: "Song" }
     ]
     tryVerify(function() { return view.visible && view.contentHeight > 0 })
     var cards = findChild(view, "mediaCards")
@@ -90,8 +107,20 @@ TestCase {
     compare(muteSpy.signalArguments[0][1], true)
     mouseClick(findChild(rows[1], "playerMuteButton"))
     compare(muteSpy.count, 2)
-    compare(muteSpy.signalArguments[1][0], 2)
+    compare(muteSpy.signalArguments[1][0], 3)
     compare(muteSpy.signalArguments[1][1], false)
+  }
+
+  function test_browser_selection_updates_with_playback() {
+    var view = createTemporaryObject(playersComponent, this)
+    var first = createTemporaryObject(browserPlayer, this, { trackTitle: "First", isPlaying: true })
+    var second = createTemporaryObject(browserPlayer, this, { trackTitle: "Second" })
+    view.players = [first, second]
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() { return visibleCards(cards).length === 1 && visibleCards(cards)[0].title === "First" })
+    first.isPlaying = false
+    second.isPlaying = true
+    tryVerify(function() { return visibleCards(cards).length === 1 && visibleCards(cards)[0].title === "Second" })
   }
 
   function test_player_mute_targets_matching_stream() {
@@ -116,7 +145,10 @@ TestCase {
     compare(muteSpy.signalArguments[0][0], 7)
     compare(muteSpy.signalArguments[0][1], true)
     view.streams = []
-    tryCompare(button, "enabled", false)
+    tryVerify(function() {
+      var current = visibleCards(cards)
+      return current.length === 1 && !findChild(current[0], "playerMuteButton").enabled
+    })
   }
 
   function test_compact_card_keeps_artwork_and_color() {

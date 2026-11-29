@@ -24,6 +24,7 @@ Rectangle {
   readonly property string artUrl: player ? String(player.trackArtUrl || "") : ""
   readonly property bool isProxy: !!player && String(player.dbusName || "").indexOf("playerctld") >= 0
   readonly property bool hasArt: artUrl !== "" && art.status === Image.Ready
+  readonly property bool narrow: width < Style.space(240)
 
   visible: !isProxy && (player
     ? (title !== "" || artist !== "" || artUrl !== "" || player.isPlaying)
@@ -91,8 +92,8 @@ Rectangle {
     spacing: Style.space(8)
 
     Item {
-      Layout.preferredWidth: Style.space(56)
-      Layout.preferredHeight: Style.space(56)
+      Layout.preferredWidth: Style.space(root.narrow ? 36 : 56)
+      Layout.preferredHeight: Style.space(root.narrow ? 36 : 56)
       Layout.alignment: Qt.AlignVCenter
 
       Rectangle {
@@ -184,12 +185,12 @@ Rectangle {
       }
 
       RowLayout {
-        spacing: Style.space(4)
+        spacing: Style.space(root.narrow ? 0 : 4)
 
         IconButton {
           objectName: "previousButton"
-          implicitWidth: Style.space(28)
-          implicitHeight: Style.space(28)
+          implicitWidth: Style.space(root.narrow ? 22 : 28)
+          implicitHeight: Style.space(root.narrow ? 26 : 28)
           glyph: "\uf048"
           enabled: !!root.player && root.player.canGoPrevious
           onClicked: root.player.previous()
@@ -197,8 +198,8 @@ Rectangle {
 
         IconButton {
           objectName: "playButton"
-          implicitWidth: Style.space(28)
-          implicitHeight: Style.space(28)
+          implicitWidth: Style.space(root.narrow ? 22 : 28)
+          implicitHeight: Style.space(root.narrow ? 26 : 28)
           glyph: root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b")
             : root.stream && root.stream.playing ? "\uf04c" : "\uf04b"
           enabled: !!root.player && root.player.canTogglePlaying
@@ -207,8 +208,8 @@ Rectangle {
 
         IconButton {
           objectName: "nextButton"
-          implicitWidth: Style.space(28)
-          implicitHeight: Style.space(28)
+          implicitWidth: Style.space(root.narrow ? 22 : 28)
+          implicitHeight: Style.space(root.narrow ? 26 : 28)
           glyph: "\uf051"
           enabled: !!root.player && root.player.canGoNext
           onClicked: root.player.next()
@@ -216,8 +217,8 @@ Rectangle {
 
         IconButton {
           objectName: "playerMuteButton"
-          implicitWidth: Style.space(28)
-          implicitHeight: Style.space(28)
+          implicitWidth: Style.space(root.narrow ? 22 : 28)
+          implicitHeight: Style.space(root.narrow ? 26 : 28)
           glyph: root.stream && root.stream.muted ? "\uf6a9" : "\uf028"
           enabled: !!root.stream && !root.streamMuteBusy
           Accessible.name: root.strings ? root.strings.t(root.stream

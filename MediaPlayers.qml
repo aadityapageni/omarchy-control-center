@@ -16,10 +16,11 @@ ScrollView {
   property bool streamMuteBusy: false
   property color cardFill: "transparent"
   property real maxHeight: 300
+  readonly property var mediaCards: Model.mediaCards(players, streams)
 
   signal streamMuteRequested(int id, bool muted)
 
-  visible: repeater.count > 0 || streamRepeater.count > 0 || streamsUnavailable
+  visible: repeater.count > 0 || streamsUnavailable
     || streamActionError !== ""
   implicitHeight: Math.min(cards.implicitHeight, Math.max(0, maxHeight))
   contentWidth: availableWidth
@@ -33,38 +34,33 @@ ScrollView {
 
   ColumnLayout {
     id: cards
-    objectName: "mediaCards"
     width: root.availableWidth
     spacing: Style.space(8)
 
-    Repeater {
-      id: repeater
-      model: root.players
+    GridLayout {
+      id: grid
+      objectName: "mediaCards"
+      Layout.fillWidth: true
+      columns: root.mediaCards.length > 1 ? 2 : 1
+      columnSpacing: Style.space(8)
+      rowSpacing: Style.space(8)
+      uniformCellWidths: true
 
-      MediaCard {
-        required property var modelData
-        Layout.fillWidth: true
-        player: modelData
-        baseFill: root.cardFill
-        stream: Model.streamForPlayer(modelData, root.streams)
-        strings: root.strings
-        streamMuteBusy: root.streamMuteBusy
-        onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
-      }
-    }
+      Repeater {
+        id: repeater
+        model: root.mediaCards
 
-    Repeater {
-      id: streamRepeater
-      model: Model.unmatchedAudioStreams(root.players, root.streams)
-
-      MediaCard {
-        required property var modelData
-        Layout.fillWidth: true
-        baseFill: root.cardFill
-        stream: modelData
-        strings: root.strings
-        streamMuteBusy: root.streamMuteBusy
-        onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
+        MediaCard {
+          required property var modelData
+          Layout.fillWidth: true
+          Layout.preferredWidth: 1
+          player: modelData.player
+          baseFill: root.cardFill
+          stream: modelData.stream
+          strings: root.strings
+          streamMuteBusy: root.streamMuteBusy
+          onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
+        }
       }
     }
 

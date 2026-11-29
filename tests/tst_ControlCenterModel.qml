@@ -186,6 +186,49 @@ TestCase {
     ], [match]), [match])
   }
 
+  function test_media_browser_prefers_playing_source_and_keeps_other_apps() {
+    var pausedPlayer = { dbusName: "org.mpris.MediaPlayer2.firefox.instance1",
+      identity: "Firefox", trackTitle: "Paused tab", isPlaying: false }
+    var playingPlayer = { dbusName: "org.mpris.MediaPlayer2.firefox.instance2",
+      identity: "Firefox", trackTitle: "Playing tab", isPlaying: true }
+    var music = { identity: "Spotify", trackTitle: "Song", isPlaying: true }
+    var streams = [
+      { id: 1, application: "Firefox", title: "Playing tab", playing: true },
+      { id: 2, application: "Firefox", title: "Another tab", playing: false },
+      { id: 3, application: "Zen", title: "Zen tab", playing: true }
+    ]
+    var cards = Model.mediaCards([pausedPlayer, playingPlayer, music], streams)
+    compare(cards.length, 3)
+    compare(cards[0].player, playingPlayer)
+    compare(cards[0].stream.id, 1)
+    compare(cards[1].player, music)
+    compare(cards[2].stream.id, 3)
+    playingPlayer.isPlaying = false
+    streams[1].playing = true
+    cards = Model.mediaCards([pausedPlayer, playingPlayer, music], streams)
+    compare(cards[0].stream.id, 2)
+    compare(cards[0].player, null)
+    compare(Model.mediaBrowserKey("zen-bin"), "zen")
+    compare(Model.mediaBrowserKey("Google Chrome"), "chrome")
+    compare(Model.mediaBrowserKey("zenity"), "")
+    var zen = { identity: "Mozilla zen", dbusName: "org.mpris.MediaPlayer2.firefox.instance1",
+      trackTitle: "Video", isPlaying: true }
+    var spotify = { identity: "Spotify", trackTitle: "Song", isPlaying: false }
+    cards = Model.mediaCards([zen, spotify], [
+      { id: 4, application: "Zen", browser: "zen", title: "Another tab", playing: true },
+      { id: 5, application: "Spotify", title: "Spotify", playing: false }
+    ])
+    compare(cards.length, 2)
+    compare(cards[0].player, zen)
+    compare(cards[1].player, spotify)
+    compare(cards[1].stream.id, 5)
+    cards = Model.mediaCards([spotify, spotify], [
+      { id: 5, application: "Spotify", title: "Spotify", playing: false }
+    ])
+    compare(cards.length, 3)
+    compare(cards[0].stream, null)
+  }
+
   function test_media_vlc_alias_does_not_duplicate_instances() {
     var alias = { dbusName: "org.mpris.MediaPlayer2.vlc" }
     var first = { dbusName: "org.mpris.MediaPlayer2.vlc.instance123" }
