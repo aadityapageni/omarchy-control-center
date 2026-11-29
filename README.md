@@ -1,7 +1,5 @@
 # Control Center
 
-![Control Center drawer](assets/control-center.png)
-
 An Omarchy bar widget that opens a right-edge control drawer on the monitor
 where it was clicked. The grouped layout puts per-display brightness and volume
 sliders above quick settings, with selectable Wi-Fi networks and Bluetooth
