@@ -1,5 +1,9 @@
 # Control Center
 
+![1795953093052](image/README/1795953093052.png)
+
+![1795953156560](image/README/1795953156560.png)
+
 ![Control Center](assets/control-center.png)
 
 An Omarchy bar widget that opens a right-edge control drawer on the monitor
