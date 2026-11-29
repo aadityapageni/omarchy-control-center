@@ -34,9 +34,37 @@ command requires Omarchy's plugin management commands and refuses to replace
 an existing installation.
 
 The shell watches plugin files and reloads them automatically. To remove the
-widget, disable it with
-`omarchy plugin disable io.github.aadityapageni.control-center`. If its entry
-remains in the bar layout, remove only that entry from `shell.json`.
+widget, run:
+
+```sh
+omarchy plugin remove io.github.aadityapageni.control-center
+```
+
+The command asks for confirmation and removes a Git-managed installation
+directory, including local changes. If its entry remains in the bar layout,
+remove only that entry from `shell.json`. Notification-clear state is kept in
+`$XDG_STATE_HOME/omarchy/notifications/control-center-cleared.json` (or
+`~/.local/state/omarchy/notifications/control-center-cleared.json` when
+`XDG_STATE_HOME` is unset); remove that file separately if no longer needed.
+
+## Requirements
+
+The plugin requires Omarchy's Quattro shell, Quickshell, and Hyprland. Its
+system controls use Omarchy's installed helpers and services such as
+NetworkManager, BlueZ, PipeWire, and UPower.
+
+Optional integrations:
+
+- KDE Connect (`kdeconnect-cli` and `kdeconnect-sms`) for phone actions.
+- Android Debug Bridge (`adb`) and `scrcpy` for Android mirroring; `adb` can
+  also provide the phone-lock fallback described below.
+- `nmcli` and the relevant NetworkManager VPN plugins for VPN profiles;
+  `tailscale` for the Tailscale tile.
+- `pactl` for audio stream controls and `sensors` from lm_sensors for CPU
+  temperature.
+- `hyprmoncfgd`, if used, for display-layout session overrides.
+
+Missing optional integrations leave their associated features unavailable.
 
 ## Controls
 
@@ -104,6 +132,11 @@ remains in the bar layout, remove only that entry from `shell.json`.
 
 English strings are in `i18n/en.json`; Omarchy's translation loader falls back
 to English for languages without a plugin catalog yet.
+
+## License
+
+The plugin is licensed under the [MIT License](LICENSE). See
+[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for the calendar data attribution.
 
 ## Tests
 
