@@ -75,6 +75,7 @@ Ui.Panel {
   property string activePowerProfile: ""
   property string expectedPowerProfile: ""
   property string powerProfileErrorKey: ""
+  property string nepaliDate: Model.nepaliDate(new Date())
   readonly property var monitorService: root.bar && root.bar.shell
     ? root.bar.shell.serviceFor(root.moduleName) : null
   readonly property var monitorLayouts: monitorService || monitorFallback.item
@@ -165,7 +166,8 @@ Ui.Panel {
   readonly property var displayPageTitle: {
     if (page === "phone") return strings.t("page.phone")
     if (page === "notifications") return strings.t("page.notifications")
-    return strings.t("panel.title")
+    return nepaliDate !== "" ? strings.t("panel.nepaliDate").arg(nepaliDate)
+      : strings.t("panel.nepaliDateUnavailable")
   }
 
   function open() {
@@ -821,6 +823,14 @@ Ui.Panel {
     running: root.opened && root.page === "home" && root.powerProfilesExpanded
     repeat: true
     onTriggered: root.refreshPowerProfiles()
+  }
+
+  Timer {
+    interval: 60000
+    repeat: true
+    triggeredOnStart: true
+    running: root.opened
+    onTriggered: root.nepaliDate = Model.nepaliDate(new Date())
   }
 
   Timer {

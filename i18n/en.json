@@ -1,6 +1,8 @@
 {
   "widget.tooltip": "Open Control Center",
   "panel.title": "Control Center",
+  "panel.nepaliDate": "%1 BS",
+  "panel.nepaliDateUnavailable": "Nepali date unavailable",
   "panel.subtitle": "Your devices and recent activity",
   "panel.back": "Back",
   "panel.close": "Close",

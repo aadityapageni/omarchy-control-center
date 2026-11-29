@@ -17,6 +17,20 @@ TestCase {
   ]
   property var sortedWifiList: Model.sortedWifiNetworks(wifiList)
 
+  function test_nepali_date_month_and_year_boundaries() {
+    compare(Model.nepaliDate(new Date(2023, 3, 13)), "")
+    compare(Model.nepaliDate(new Date(2023, 3, 14)), "01/01/2080")
+    compare(Model.nepaliDate(new Date(2026, 3, 13)), "30/12/2082")
+    compare(Model.nepaliDate(new Date(2026, 3, 14)), "01/01/2083")
+    compare(Model.nepaliDate(new Date(2026, 9, 18)), "01/07/2083")
+    compare(Model.nepaliDate(new Date(2026, 10, 29)), "13/08/2083")
+    compare(Model.nepaliDate(new Date(2026, 11, 16)), "01/09/2083")
+    compare(Model.nepaliDate(new Date(2030, 3, 13)), "30/12/2086")
+    compare(Model.nepaliDate(new Date(2030, 3, 14)), "")
+    compare(Model.nepaliDate(new Date(2040, 0, 1)), "")
+    compare(Model.nepaliDate(new Date(NaN)), "")
+  }
+
   function test_wifi_signal_percent() {
     compare(Model.wifiSignalPercent(0), 0)
     compare(Model.wifiSignalPercent(0.876), 88)

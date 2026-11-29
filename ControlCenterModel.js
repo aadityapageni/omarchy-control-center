@@ -1,5 +1,27 @@
 .pragma library
 
+function nepaliDate(date) {
+  if (!(date instanceof Date) || !isFinite(date.getTime())) return ""
+  var months = [
+    "232321110011", "232321110102", "223222101011", "223222101011",
+    "223221110111", "232312110111", "132321110111"
+  ]
+  var days = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+    - Date.UTC(2023, 3, 14)) / 86400000)
+  if (days < 0) return ""
+  for (var year = 0; year < months.length; year++) {
+    for (var month = 0; month < 12; month++) {
+      var length = 29 + Number(months[year].charAt(month))
+      if (days < length) {
+        function pad(value) { return value < 10 ? "0" + value : String(value) }
+        return pad(days + 1) + "/" + pad(month + 1) + "/" + (2080 + year)
+      }
+      days -= length
+    }
+  }
+  return ""
+}
+
 function uniqueMediaPlayers(players) {
   var rows = []
   var hasVlcInstance = false
