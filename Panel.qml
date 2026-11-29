@@ -639,7 +639,7 @@ Ui.Panel {
 
   function tailscaleStatusText() {
     if (tailscaleActionProcess.running) return strings.t("state.checking")
-    if (tailscaleStatusError !== "") return strings.t("state.unavailable")
+    if (tailscaleStatusError !== "" || tailscaleState === "Unavailable") return strings.t("state.unavailable")
     if (tailscaleState === "") return strings.t("state.checking")
     if (tailscaleState === "Running") return strings.t("state.connected")
     if (tailscaleState === "Stopped") return strings.t("state.disconnected")
@@ -1193,7 +1193,7 @@ Ui.Panel {
     stdout: StdioCollector { id: tailscaleStatusOutput; waitForEnd: true }
     stderr: StdioCollector { id: tailscaleStatusOutputError; waitForEnd: true }
     onExited: function(exitCode) {
-      var state = exitCode === 0 ? Model.tailscaleState(tailscaleStatusOutput.text) : null
+      var state = Model.tailscaleState(tailscaleStatusOutput.text, exitCode)
       root.tailscaleState = state === null ? "" : state
       if (state === null)
         root.tailscaleStatusError = String(tailscaleStatusOutputError.text || "").trim().slice(0, 220)
@@ -1690,12 +1690,10 @@ Ui.Panel {
 
                 Text {
                   Layout.fillWidth: true
-                  visible: !root.monitorLayouts || root.monitorLayouts.errorKey !== ""
-                    || (!!root.monitorLayouts.snapshot && !root.monitorLayouts.hdmiAvailable)
+                  visible: !!root.monitorLayouts && root.monitorLayouts.errorKey !== ""
                   textFormat: Text.PlainText
-                  text: root.monitorLayouts && root.monitorLayouts.errorKey !== "" ? strings.t(root.monitorLayouts.errorKey)
-                    : root.monitorLayouts && root.monitorLayouts.laptopAvailable ? strings.t("display.layoutNoHdmi")
-                    : strings.t("display.layoutUnavailable")
+                  text: root.monitorLayouts && root.monitorLayouts.errorKey !== ""
+                    ? strings.t(root.monitorLayouts.errorKey) : ""
                   color: Commons.Color.urgent
                   font.family: Style.font.family
                   font.pixelSize: Style.font.bodySmall

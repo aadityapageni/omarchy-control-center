@@ -24,12 +24,20 @@ TestCase {
     var laptop = findChild(picker, "monitorLayout_laptop")
     var right = findChild(picker, "monitorLayout_right")
     verify(laptop.enabled)
-    verify(!right.enabled)
+    picker.currentLayout = "laptop"
+    selectionSpy.target = picker
+    for (var i = 0; i < 4; i++) {
+      var layout = ["right", "left", "above", "monitor"][i]
+      var button = findChild(picker, "monitorLayout_" + layout)
+      verify(!button.enabled)
+      compare(button.background.opacity, 0.45)
+      mouseClick(button)
+    }
+    compare(selectionSpy.count, 0)
     picker.hdmiAvailable = true
     picker.currentLayout = "left"
     verify(findChild(picker, "monitorLayout_left").active)
     verify(right.enabled)
-    selectionSpy.target = picker
     mouseClick(right)
     compare(selectionSpy.count, 1)
     compare(selectionSpy.signalArguments[0][0], "right")

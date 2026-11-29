@@ -35,7 +35,6 @@
   "display.layoutAbove": "Monitor above laptop",
   "display.layoutMonitor": "HDMI monitor only",
   "display.layoutLaptop": "Laptop only (HDMI off)",
-  "display.layoutNoHdmi": "Connect an HDMI monitor to use the other display layouts.",
   "display.layoutUnavailable": "Connect one HDMI monitor and a laptop display to change this layout.",
   "display.layoutReadFailed": "Could not read the display layout.",
   "display.layoutManagerUnavailable": "Could not connect to the display manager. Try again when it is ready.",

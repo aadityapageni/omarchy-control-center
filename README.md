@@ -88,7 +88,8 @@ Missing optional integrations leave their associated features unavailable.
 - Five display buttons arrange one HDMI monitor to the right, left, or above the
   laptop, or show only the HDMI monitor or the laptop (the latter disables HDMI).
   Other outputs are untouched; multiple HDMI outputs are not selected
-  automatically. When hyprmoncfgd is running, layouts are applied through its
+  automatically. Monitor-dependent buttons are disabled when no HDMI monitor
+  is connected. When hyprmoncfgd is running, layouts are applied through its
   session override without changing saved profiles. Otherwise changes are
   runtime-only and may be replaced by a configuration reload.
 - Audio controls adjust volume, mute state, and the selected output device.

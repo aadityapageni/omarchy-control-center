@@ -290,7 +290,9 @@ function monitorLayoutCommands(snapshot, layout) {
   ]
 }
 
-function tailscaleState(raw) {
+function tailscaleState(raw, exitCode) {
+  if (exitCode === 127) return "Unavailable"
+  if (exitCode !== undefined && exitCode !== 0) return null
   var status
   try {
     status = JSON.parse(raw)
