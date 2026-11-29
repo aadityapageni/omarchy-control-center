@@ -45,6 +45,11 @@ remains in the bar layout, remove only that entry from `shell.json`.
   remain managed by Omarchy's Network panel.
 - Each detected display gets its own brightness slider. Unsupported displays
   report that brightness is unavailable.
+- Five display buttons arrange one HDMI monitor to the right, left, or above the
+  laptop, or show only the HDMI monitor or the laptop (the latter disables HDMI).
+  Other outputs are untouched; multiple HDMI outputs are not selected
+  automatically. Changes last for the current Hyprland session and may be
+  replaced by a configuration reload or another monitor manager.
 - Audio controls adjust volume, mute state, and the selected output device.
 - Media controls show each player exposed over MPRIS, with artwork and
   playback controls. The media area scrolls when several players are present.

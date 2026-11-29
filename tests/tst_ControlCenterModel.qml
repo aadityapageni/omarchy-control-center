@@ -81,6 +81,55 @@ TestCase {
     ]), "Private VPN")
   }
 
+  function test_monitor_layout_positions_and_scaled_dimensions() {
+    var laptop = { name: "eDP-1", disabled: false, width: 1920, height: 1200,
+      scale: 1.5, transform: 0, x: 0, y: 0, mirrorOf: "none" }
+    var hdmi = { name: "HDMI-A-2", disabled: false, width: 1920, height: 1080,
+      scale: 1, transform: 1, x: 1280, y: 0, mirrorOf: "none" }
+    var snapshot = Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi]))
+    compare(Model.monitorLayoutCurrent(snapshot), "right")
+    compare(Model.monitorLayoutCommands(snapshot, "right")[2],
+      ["hyprctl", "eval", 'hl.monitor({ output = "HDMI-A-2", position = "1280x0" })'])
+    compare(Model.monitorLayoutCommands(snapshot, "left")[1],
+      ["hyprctl", "eval", 'hl.monitor({ output = "eDP-1", position = "1080x0" })'])
+    compare(Model.monitorLayoutCommands(snapshot, "above")[1],
+      ["hyprctl", "eval", 'hl.monitor({ output = "eDP-1", position = "0x1920" })'])
+    compare(Model.monitorLayoutCommands(snapshot, "monitor"),
+      [["hyprctl", "eval", 'hl.monitor({ output = "eDP-1", disabled = true })']])
+    compare(Model.monitorLayoutCommands(snapshot, "laptop"),
+      [["hyprctl", "eval", 'hl.monitor({ output = "HDMI-A-2", disabled = true })']])
+    var other = { name: "DP-1", disabled: false, width: 2560, height: 1440,
+      scale: 1, transform: 0, x: 0, y: 0 }
+    var withOther = Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi, other]))
+    var commands = Model.monitorLayoutCommands(withOther, "left")
+    compare(commands[1],
+      ["hyprctl", "eval", 'hl.monitor({ output = "eDP-1", position = "3640x0" })'])
+    compare(commands[2],
+      ["hyprctl", "eval", 'hl.monitor({ output = "HDMI-A-2", position = "2560x0" })'])
+    hdmi.disabled = true
+    snapshot = Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi]))
+    compare(Model.monitorLayoutCurrent(snapshot), "laptop")
+    compare(Model.monitorLayoutEnableCommands(snapshot, "monitor"), [
+      ["hyprctl", "eval", 'hl.monitor({ output = "HDMI-A-2", position = "1312x0" })'],
+      ["hyprctl", "eval", 'hl.monitor({ output = "HDMI-A-2", disabled = false })']
+    ])
+    compare(Model.monitorLayoutCommands(snapshot, "monitor"), null)
+  }
+
+  function test_monitor_layout_rejects_ambiguous_or_unsafe_outputs() {
+    var laptop = { name: "eDP-1", disabled: false, width: 1920, height: 1080,
+      scale: 1, transform: 0, x: 0, y: 0, mirrorOf: "none" }
+    var hdmi = { name: "HDMI-A-1", disabled: false, width: 1920, height: 1080,
+      scale: 1, transform: 0, x: 1920, y: 0, mirrorOf: "none" }
+    compare(Model.monitorLayoutSnapshot("bad"), null)
+    compare(Model.monitorLayoutCommands(Model.monitorLayoutSnapshot(JSON.stringify(
+      [laptop, hdmi, { name: "HDMI-A-2" }])), "right"), null)
+    hdmi.mirrorOf = "eDP-1"
+    compare(Model.monitorLayoutCommands(Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi])), "left"), null)
+    laptop.name = 'eDP-1";bad'
+    compare(Model.monitorLayoutCommands(Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi])), "monitor"), null)
+  }
+
   function test_audio_streams_and_mute() {
     var json = JSON.stringify([
       { index: 1, mute: false, corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },

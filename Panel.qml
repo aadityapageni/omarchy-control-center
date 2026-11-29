@@ -702,6 +702,11 @@ Ui.Panel {
     directory: Qt.resolvedUrl("i18n")
   }
 
+  MonitorLayoutController {
+    id: monitorLayouts
+    watching: root.opened
+  }
+
   NotificationHistory {
     id: notificationHistory
     property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state"))
@@ -1644,6 +1649,30 @@ Ui.Panel {
                   visible: root.tailscaleMessage !== "" || root.tailscaleStatusError !== ""
                   textFormat: Text.PlainText
                   text: root.tailscaleMessage !== "" ? root.tailscaleMessage : root.tailscaleStatusError
+                  color: Commons.Color.urgent
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.WordWrap
+                }
+
+                MonitorLayoutPicker {
+                  Layout.fillWidth: true
+                  strings: strings
+                  currentLayout: monitorLayouts.currentLayout
+                  laptopAvailable: monitorLayouts.laptopAvailable
+                  hdmiAvailable: monitorLayouts.hdmiAvailable
+                  busy: monitorLayouts.busy
+                  onSelected: function(layout) { monitorLayouts.applyLayout(layout) }
+                }
+
+                Text {
+                  Layout.fillWidth: true
+                  visible: monitorLayouts.errorKey !== ""
+                    || (!!monitorLayouts.snapshot && !monitorLayouts.hdmiAvailable)
+                  textFormat: Text.PlainText
+                  text: monitorLayouts.errorKey !== "" ? strings.t(monitorLayouts.errorKey)
+                    : monitorLayouts.laptopAvailable ? strings.t("display.layoutNoHdmi")
+                    : strings.t("display.layoutUnavailable")
                   color: Commons.Color.urgent
                   font.family: Style.font.family
                   font.pixelSize: Style.font.bodySmall

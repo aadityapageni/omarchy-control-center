@@ -90,6 +90,130 @@ function connectedVpnName(profiles) {
   return ""
 }
 
+function monitorLayoutSnapshot(raw) {
+  if (typeof raw !== "string" || raw.length > 262144) return null
+  var displays
+  try { displays = JSON.parse(raw) } catch (error) { return null }
+  if (!Array.isArray(displays) || displays.length > 64) return null
+  var laptops = [], hdmis = [], others = []
+  for (var i = 0; i < displays.length; i++) {
+    var display = displays[i]
+    if (!display || typeof display.name !== "string" || display.name.length > 128) return null
+    if (/^(eDP|LVDS|DSI)-[A-Za-z0-9._-]+$/.test(display.name)) laptops.push(display)
+    else if (/^HDMI-[A-Za-z0-9._-]+$/.test(display.name)) hdmis.push(display)
+    else others.push(display)
+  }
+  return {
+    laptop: laptops.length === 1 ? laptops[0] : null,
+    monitor: hdmis.length === 1 ? hdmis[0] : null,
+    ambiguous: laptops.length > 1 || hdmis.length > 1,
+    others: others
+  }
+}
+
+function monitorLogicalSize(display) {
+  if (!display || display.disabled || typeof display.width !== "number" || typeof display.height !== "number"
+      || typeof display.scale !== "number" || !isFinite(display.width) || !isFinite(display.height)
+      || !isFinite(display.scale) || display.scale <= 0
+      || display.width <= 0 || display.height <= 0
+      || display.width > 32768 || display.height > 32768
+      || !Number.isInteger(display.transform) || display.transform < 0 || display.transform > 7)
+    return null
+  var rotated = display.transform % 2 === 1
+  return {
+    width: Math.round((rotated ? display.height : display.width) / display.scale),
+    height: Math.round((rotated ? display.width : display.height) / display.scale)
+  }
+}
+
+function monitorLayoutCurrent(snapshot) {
+  if (!snapshot || snapshot.ambiguous || !snapshot.laptop) return ""
+  var laptop = snapshot.laptop, monitor = snapshot.monitor
+  if (!laptop.disabled && (!monitor || monitor.disabled)) return "laptop"
+  if (laptop.disabled && monitor && !monitor.disabled) return "monitor"
+  if (laptop.disabled || !monitor || monitor.disabled
+      || (laptop.mirrorOf && laptop.mirrorOf !== "none")
+      || (monitor.mirrorOf && monitor.mirrorOf !== "none")) return ""
+  var l = monitorLogicalSize(laptop), m = monitorLogicalSize(monitor)
+  if (!l || !m || !isFinite(laptop.x) || !isFinite(laptop.y)
+      || !isFinite(monitor.x) || !isFinite(monitor.y)) return ""
+  function near(a, b) { return Math.abs(a - b) <= 2 }
+  if (near(monitor.x, laptop.x + l.width) && near(monitor.y, laptop.y)) return "right"
+  if (near(laptop.x, monitor.x + m.width) && near(monitor.y, laptop.y)) return "left"
+  if (near(laptop.y, monitor.y + m.height) && near(monitor.x, laptop.x)) return "above"
+  return ""
+}
+
+function monitorLayoutEnableCommands(snapshot, layout) {
+  if (!snapshot || snapshot.ambiguous || !snapshot.laptop
+      || (layout !== "laptop" && !snapshot.monitor)
+      || ["left", "right", "above", "laptop", "monitor"].indexOf(layout) < 0) return null
+  var outputs = layout === "laptop" ? [snapshot.laptop]
+    : layout === "monitor" ? [snapshot.monitor] : [snapshot.laptop, snapshot.monitor]
+  var disabled = outputs.filter(function(display) { return display.disabled })
+  if (disabled.length === 0) return []
+  if (disabled.length !== 1 || !/^[A-Za-z0-9._-]+$/.test(disabled[0].name)) return null
+  var all = [snapshot.laptop].concat(snapshot.monitor ? [snapshot.monitor] : [], snapshot.others || [])
+  var rightEdge = 0, enabled = 0
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].disabled) continue
+    var size = monitorLogicalSize(all[i])
+    if (!size || typeof all[i].x !== "number" || !isFinite(all[i].x)) return null
+    rightEdge = Math.max(rightEdge, all[i].x + size.width)
+    enabled++
+  }
+  rightEdge = Math.ceil(rightEdge + 32)
+  if (enabled === 0 || rightEdge > 100000) return null
+  var name = disabled[0].name
+  return [
+    ["hyprctl", "eval", 'hl.monitor({ output = "' + name + '", position = "' + rightEdge + 'x0" })'],
+    ["hyprctl", "eval", 'hl.monitor({ output = "' + name + '", disabled = false })']
+  ]
+}
+
+function monitorLayoutCommands(snapshot, layout) {
+  if (!snapshot || snapshot.ambiguous || !snapshot.laptop
+      || ["left", "right", "above", "laptop", "monitor"].indexOf(layout) < 0) return null
+  var laptop = snapshot.laptop, monitor = snapshot.monitor
+  if (layout !== "laptop" && !monitor) return null
+  if ((laptop.mirrorOf && laptop.mirrorOf !== "none")
+      || (monitor && monitor.mirrorOf && monitor.mirrorOf !== "none")) return null
+  function command(name, value) {
+    if (!/^[A-Za-z0-9._-]+$/.test(name)) return null
+    return ["hyprctl", "eval", 'hl.monitor({ output = "' + name + '", ' + value + " })"]
+  }
+  if (layout === "laptop") {
+    if (laptop.disabled) return null
+    return monitor && !monitor.disabled ? [command(monitor.name, "disabled = true")] : []
+  }
+  if (layout === "monitor") {
+    if (monitor.disabled) return null
+    return !laptop.disabled ? [command(laptop.name, "disabled = true")] : []
+  }
+  var l = monitorLogicalSize(laptop), m = monitorLogicalSize(monitor)
+  if (!l || !m) return null
+  var others = snapshot.others || [], baseX = 0, rightEdge = 0
+  for (var i = 0; i < others.length; i++) {
+    if (others[i].disabled) continue
+    var size = monitorLogicalSize(others[i])
+    if (!size || typeof others[i].x !== "number" || !isFinite(others[i].x)) return null
+    baseX = Math.max(baseX, others[i].x + size.width)
+  }
+  if (typeof laptop.x !== "number" || !isFinite(laptop.x)
+      || typeof monitor.x !== "number" || !isFinite(monitor.x)) return null
+  rightEdge = Math.ceil(Math.max(baseX + l.width + m.width, laptop.x + l.width, monitor.x + m.width) + 32)
+  if (rightEdge > 100000 || baseX > 100000) return null
+  baseX = Math.ceil(baseX)
+  var laptopPosition = (baseX + (layout === "left" ? m.width : 0)) + "x"
+    + (layout === "above" ? m.height : 0)
+  var monitorPosition = (baseX + (layout === "right" ? l.width : 0)) + "x0"
+  return [
+    command(monitor.name, 'position = "' + rightEdge + 'x0"'),
+    command(laptop.name, 'position = "' + laptopPosition + '"'),
+    command(monitor.name, 'position = "' + monitorPosition + '"')
+  ]
+}
+
 function tailscaleState(raw) {
   var status
   try {
