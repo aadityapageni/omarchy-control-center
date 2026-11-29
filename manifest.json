@@ -7,10 +7,12 @@
   "license": "MIT",
   "description": "A right-side drawer for Omarchy settings, devices, and notifications",
   "kinds": [
-    "bar-widget"
+    "bar-widget",
+    "service"
   ],
   "entryPoints": {
-    "barWidget": "BarWidget.qml"
+    "barWidget": "BarWidget.qml",
+    "service": "MonitorLayoutController.qml"
   },
   "barWidget": {
     "displayName": "Control Center",

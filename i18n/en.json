@@ -37,6 +37,7 @@
   "display.layoutNoHdmi": "Connect an HDMI monitor to use the other display layouts.",
   "display.layoutUnavailable": "Connect one HDMI monitor and a laptop display to change this layout.",
   "display.layoutReadFailed": "Could not read the display layout.",
+  "display.layoutManagerUnavailable": "Could not connect to the display manager. Try again when it is ready.",
   "display.layoutFailed": "Could not apply the display layout. Check that the displays are connected.",
   "display.layoutMirrored": "Turn off display mirroring before changing the layout.",
   "vpn.none": "No VPN profiles configured.",

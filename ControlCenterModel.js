@@ -171,6 +171,56 @@ function monitorLayoutEnableCommands(snapshot, layout) {
   ]
 }
 
+function monitorLayoutProfile(snapshot, profile, layout) {
+  if (!snapshot || snapshot.ambiguous || !snapshot.laptop || !profile
+      || !Array.isArray(profile.outputs)
+      || ["left", "right", "above", "laptop", "monitor"].indexOf(layout) < 0
+      || (layout !== "laptop" && !snapshot.monitor)) return null
+  var laptop = null, monitor = null, others = []
+  for (var i = 0; i < profile.outputs.length; i++) {
+    var output = profile.outputs[i]
+    if (output.name === snapshot.laptop.name) {
+      if (laptop) return null
+      laptop = output
+    } else if (snapshot.monitor && output.name === snapshot.monitor.name) {
+      if (monitor) return null
+      monitor = output
+    } else others.push(output)
+  }
+  if (!laptop || (snapshot.monitor && !monitor)
+      || (snapshot.laptop.mirrorOf && snapshot.laptop.mirrorOf !== "none")
+      || (snapshot.monitor && snapshot.monitor.mirrorOf && snapshot.monitor.mirrorOf !== "none"))
+    return null
+  if (layout === "laptop" || layout === "monitor") {
+    laptop.enabled = layout === "laptop"
+    if (monitor) monitor.enabled = layout === "monitor"
+  } else {
+    var l = monitorLogicalSize({ width: laptop.width, height: laptop.height,
+      scale: laptop.scale, transform: laptop.transform, disabled: false })
+    var m = monitorLogicalSize({ width: monitor.width, height: monitor.height,
+      scale: monitor.scale, transform: monitor.transform, disabled: false })
+    if (!l || !m) return null
+    var baseX = 0
+    for (var j = 0; j < others.length; j++) {
+      if (!others[j].enabled) continue
+      var size = monitorLogicalSize({ width: others[j].width, height: others[j].height,
+        scale: others[j].scale, transform: others[j].transform, disabled: false })
+      if (!size || typeof others[j].x !== "number" || !isFinite(others[j].x)) return null
+      baseX = Math.max(baseX, others[j].x + size.width)
+    }
+    if (baseX > 100000) return null
+    baseX = Math.ceil(baseX)
+    laptop.enabled = monitor.enabled = true
+    laptop.x = baseX + (layout === "left" ? m.width : 0)
+    laptop.y = layout === "above" ? m.height : 0
+    monitor.x = baseX + (layout === "right" ? l.width : 0)
+    monitor.y = 0
+  }
+  profile.name = "control-center"
+  profile.exec = ""
+  return profile
+}
+
 function monitorLayoutCommands(snapshot, layout) {
   if (!snapshot || snapshot.ambiguous || !snapshot.laptop
       || ["left", "right", "above", "laptop", "monitor"].indexOf(layout) < 0) return null

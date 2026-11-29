@@ -1,11 +1,11 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import "ControlCenterModel.js" as Model
 
 Item {
   id: root
 
-  property bool watching: false
   property var snapshot: null
   property string errorKey: ""
   property string pendingLayout: ""
@@ -14,6 +14,9 @@ Item {
   property string laptopName: ""
   property string monitorName: ""
   property int verifyAttempts: 0
+  property int requestId: 0
+  property string pendingRequest: ""
+  readonly property string runtimeDir: String(Quickshell.env("XDG_RUNTIME_DIR") || "")
 
   readonly property bool busy: pendingLayout !== ""
   readonly property string currentLayout: Model.monitorLayoutCurrent(snapshot)
@@ -37,7 +40,61 @@ Item {
     pendingLayout = ""
     phase = ""
     commands = []
+    pendingRequest = ""
+    ipcTimeout.stop()
     Qt.callLater(refresh)
+  }
+
+  function send(method, params) {
+    if (!backendSocket.connected) {
+      fail("display.layoutFailed")
+      return
+    }
+    requestId++
+    pendingRequest = String(requestId)
+    backendSocket.write(JSON.stringify({
+      type: "request", protocol_version: 1, id: pendingRequest,
+      method: method, params: params || {}
+    }) + "\n")
+    backendSocket.flush()
+    ipcTimeout.restart()
+  }
+
+  function handleMessage(line) {
+    var message
+    try { message = JSON.parse(line) } catch (error) {
+      if (busy) fail("display.layoutFailed")
+      return
+    }
+    if (!message || message.type !== "response" || String(message.id) !== pendingRequest) return
+    ipcTimeout.stop()
+    pendingRequest = ""
+    if (message.error) {
+      console.warn("Display layout manager: " + String(message.error.message || "request failed"))
+      fail("display.layoutFailed")
+      return
+    }
+    if (phase === "editor") {
+      var profile = Model.monitorLayoutProfile(snapshot, message.result && message.result.profile, pendingLayout)
+      if (!profile) {
+        fail("display.layoutUnavailable")
+        return
+      }
+      phase = "preview"
+      send("preview", { profile: profile, timeout_seconds: 30, save_on_commit: false })
+    } else if (phase === "preview") {
+      var transactionId = message.result && message.result.id
+      if (!transactionId) {
+        fail("display.layoutFailed")
+        return
+      }
+      phase = "confirm"
+      send("confirm", { transaction_id: transactionId })
+    } else if (phase === "confirm") {
+      phase = "verifyApplied"
+      verifyAttempts = 0
+      verifyTimer.restart()
+    }
   }
 
   function nextCommand() {
@@ -54,6 +111,17 @@ Item {
     actionProcess.running = true
   }
 
+  function applyWithoutManager() {
+    var enable = Model.monitorLayoutEnableCommands(snapshot, pendingLayout)
+    if (enable === null) {
+      fail("display.layoutUnavailable")
+      return
+    }
+    commands = enable
+    phase = "enable"
+    nextCommand()
+  }
+
   function processSnapshot() {
     if (phase === "prepare") {
       if (!snapshot || snapshot.ambiguous || !snapshot.laptop
@@ -68,14 +136,16 @@ Item {
       }
       laptopName = snapshot.laptop.name
       monitorName = snapshot.monitor ? snapshot.monitor.name : ""
-      var enable = Model.monitorLayoutEnableCommands(snapshot, pendingLayout)
-      if (enable === null) {
-        fail("display.layoutUnavailable")
+      if (backendSocket.connected) {
+        phase = "editor"
+        send("editor_state")
         return
       }
-      commands = enable
-      phase = "enable"
-      nextCommand()
+      if (runtimeDir === "") applyWithoutManager()
+      else {
+        phase = "checkManager"
+        managerCheck.running = true
+      }
       return
     }
     if (phase === "verifyEnabled") {
@@ -117,7 +187,37 @@ Item {
     }
   }
 
-  onWatchingChanged: if (watching) refresh()
+  Component.onCompleted: {
+    refresh()
+    if (runtimeDir !== "") backendSocket.connected = true
+  }
+
+  Socket {
+    id: backendSocket
+    path: root.runtimeDir + "/hyprmoncfgd.sock"
+    connected: false
+    parser: SplitParser {
+      splitMarker: "\n"
+      onRead: function(line) { root.handleMessage(line) }
+    }
+    onError: function(error) { connected = false }
+    onConnectedChanged: {
+      if (!connected && root.pendingRequest !== "") root.fail("display.layoutFailed")
+    }
+  }
+
+  Timer {
+    interval: 2000
+    repeat: true
+    running: root.runtimeDir !== "" && !backendSocket.connected
+    onTriggered: backendSocket.connected = true
+  }
+
+  Timer {
+    id: ipcTimeout
+    interval: 30000
+    onTriggered: root.fail("display.layoutFailed")
+  }
 
   Timer {
     id: verifyTimer
@@ -128,8 +228,18 @@ Item {
   Timer {
     interval: 5000
     repeat: true
-    running: root.watching && !root.busy
+    running: !root.busy
     onTriggered: root.refresh()
+  }
+
+  Process {
+    id: managerCheck
+    command: ["test", "-S", root.runtimeDir + "/hyprmoncfgd.sock"]
+    onExited: function(exitCode) {
+      if (exitCode === 0) root.fail("display.layoutManagerUnavailable")
+      else if (exitCode === 1) root.applyWithoutManager()
+      else root.fail("display.layoutFailed")
+    }
   }
 
   Process {

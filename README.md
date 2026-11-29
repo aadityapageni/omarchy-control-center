@@ -48,8 +48,9 @@ remains in the bar layout, remove only that entry from `shell.json`.
 - Five display buttons arrange one HDMI monitor to the right, left, or above the
   laptop, or show only the HDMI monitor or the laptop (the latter disables HDMI).
   Other outputs are untouched; multiple HDMI outputs are not selected
-  automatically. Changes last for the current Hyprland session and may be
-  replaced by a configuration reload or another monitor manager.
+  automatically. When hyprmoncfgd is running, layouts are applied through its
+  session override without changing saved profiles. Otherwise changes are
+  runtime-only and may be replaced by a configuration reload.
 - Audio controls adjust volume, mute state, and the selected output device.
 - Media controls show each player exposed over MPRIS, with artwork and
   playback controls. The media area scrolls when several players are present.

@@ -130,6 +130,28 @@ TestCase {
     compare(Model.monitorLayoutCommands(Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi])), "monitor"), null)
   }
 
+  function test_monitor_manager_profile_uses_connected_outputs() {
+    var laptop = { name: "eDP-1", disabled: false, mirrorOf: "none" }
+    var hdmi = { name: "HDMI-A-9", disabled: false, mirrorOf: "none" }
+    var snapshot = Model.monitorLayoutSnapshot(JSON.stringify([laptop, hdmi]))
+    var profile = { name: "old", exec: "do-not-run", outputs: [
+      { name: "eDP-1", enabled: true, width: 1920, height: 1200, scale: 1, transform: 0 },
+      { name: "HDMI-A-9", enabled: true, width: 1920, height: 1080, scale: 1, transform: 0 },
+      { name: "DP-1", enabled: true, width: 2560, height: 1440, scale: 1, transform: 0, x: 0, y: 0 }
+    ] }
+    var result = Model.monitorLayoutProfile(snapshot, profile, "above")
+    compare(result.outputs[0].x, 2560)
+    compare(result.outputs[0].y, 1080)
+    compare(result.outputs[1].x, 2560)
+    compare(result.outputs[1].y, 0)
+    compare(result.outputs[2].x, 0)
+    compare(result.exec, "")
+    compare(Model.monitorLayoutProfile(snapshot, result, "monitor").outputs[0].enabled, false)
+    compare(Model.monitorLayoutProfile(snapshot, result, "laptop").outputs[1].enabled, false)
+    result.outputs[1].name = "HDMI-A-1"
+    compare(Model.monitorLayoutProfile(snapshot, result, "above"), null)
+  }
+
   function test_audio_streams_and_mute() {
     var json = JSON.stringify([
       { index: 1, mute: false, corked: false, properties: { "application.name": "Zen", "media.name": "First video" } },

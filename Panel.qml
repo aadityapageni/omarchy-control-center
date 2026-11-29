@@ -75,6 +75,9 @@ Ui.Panel {
   property string activePowerProfile: ""
   property string expectedPowerProfile: ""
   property string powerProfileErrorKey: ""
+  readonly property var monitorService: root.bar && root.bar.shell
+    ? root.bar.shell.serviceFor(root.moduleName) : null
+  readonly property var monitorLayouts: monitorService || monitorFallback.item
 
   readonly property var bluetoothAdapter: Bluetooth.defaultAdapter
   readonly property var bluetoothDevices: bluetoothAdapter && bluetoothAdapter.devices
@@ -702,9 +705,10 @@ Ui.Panel {
     directory: Qt.resolvedUrl("i18n")
   }
 
-  MonitorLayoutController {
-    id: monitorLayouts
-    watching: root.opened
+  Loader {
+    id: monitorFallback
+    active: !root.monitorService
+    sourceComponent: MonitorLayoutController {}
   }
 
   NotificationHistory {
@@ -1658,20 +1662,20 @@ Ui.Panel {
                 MonitorLayoutPicker {
                   Layout.fillWidth: true
                   strings: strings
-                  currentLayout: monitorLayouts.currentLayout
-                  laptopAvailable: monitorLayouts.laptopAvailable
-                  hdmiAvailable: monitorLayouts.hdmiAvailable
-                  busy: monitorLayouts.busy
-                  onSelected: function(layout) { monitorLayouts.applyLayout(layout) }
+                  currentLayout: root.monitorLayouts ? root.monitorLayouts.currentLayout : ""
+                  laptopAvailable: !!root.monitorLayouts && root.monitorLayouts.laptopAvailable
+                  hdmiAvailable: !!root.monitorLayouts && root.monitorLayouts.hdmiAvailable
+                  busy: !!root.monitorLayouts && root.monitorLayouts.busy
+                  onSelected: function(layout) { if (root.monitorLayouts) root.monitorLayouts.applyLayout(layout) }
                 }
 
                 Text {
                   Layout.fillWidth: true
-                  visible: monitorLayouts.errorKey !== ""
-                    || (!!monitorLayouts.snapshot && !monitorLayouts.hdmiAvailable)
+                  visible: !root.monitorLayouts || root.monitorLayouts.errorKey !== ""
+                    || (!!root.monitorLayouts.snapshot && !root.monitorLayouts.hdmiAvailable)
                   textFormat: Text.PlainText
-                  text: monitorLayouts.errorKey !== "" ? strings.t(monitorLayouts.errorKey)
-                    : monitorLayouts.laptopAvailable ? strings.t("display.layoutNoHdmi")
+                  text: root.monitorLayouts && root.monitorLayouts.errorKey !== "" ? strings.t(root.monitorLayouts.errorKey)
+                    : root.monitorLayouts && root.monitorLayouts.laptopAvailable ? strings.t("display.layoutNoHdmi")
                     : strings.t("display.layoutUnavailable")
                   color: Commons.Color.urgent
                   font.family: Style.font.family
