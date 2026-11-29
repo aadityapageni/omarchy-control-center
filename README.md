@@ -94,7 +94,8 @@ Missing optional integrations leave their associated features unavailable.
 - Audio controls adjust volume, mute state, and the selected output device.
 - Media controls show players side by side, with artwork and playback controls
   when available. Each browser has one card, preferring currently playing media;
-  other applications keep their own cards. The media area scrolls when needed.
+  other applications keep their own cards. The single row scrolls horizontally
+  when needed.
   Audio streams are also shown using `pactl`, with a mute button when a stream
   can be identified. Stream-only cards use a
   placeholder and disable playback controls because audio streams do not

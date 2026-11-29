@@ -37,30 +37,48 @@ ScrollView {
     width: root.availableWidth
     spacing: Style.space(8)
 
-    GridLayout {
-      id: grid
-      objectName: "mediaCards"
+    Flickable {
+      id: mediaRow
+      objectName: "mediaRow"
       Layout.fillWidth: true
-      columns: root.mediaCards.length > 1 ? 2 : 1
-      columnSpacing: Style.space(8)
-      rowSpacing: Style.space(8)
-      uniformCellWidths: true
+      visible: repeater.count > 0
+      implicitHeight: grid.implicitHeight + (root.mediaCards.length > 2 ? Style.space(8) : 0)
+      contentWidth: grid.width
+      contentHeight: height
+      boundsBehavior: Flickable.StopAtBounds
+      flickableDirection: Flickable.HorizontalFlick
+      clip: true
 
-      Repeater {
-        id: repeater
-        model: root.mediaCards
+      ScrollBar.horizontal: ScrollBar {
+        policy: ScrollBar.AsNeeded
+        active: true
+      }
 
-        MediaCard {
-          required property var modelData
-          Layout.fillWidth: true
-          Layout.fillHeight: true
-          Layout.preferredWidth: 1
-          player: modelData.player
-          baseFill: root.cardFill
-          stream: modelData.stream
-          strings: root.strings
-          streamMuteBusy: root.streamMuteBusy
-          onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
+      RowLayout {
+        id: grid
+        objectName: "mediaCards"
+        readonly property real cardWidth: root.mediaCards.length > 1
+          ? Math.max(0, (mediaRow.width - spacing) / 2) : mediaRow.width
+        width: Math.max(mediaRow.width,
+          root.mediaCards.length * cardWidth + Math.max(0, root.mediaCards.length - 1) * spacing)
+        spacing: Style.space(8)
+
+        Repeater {
+          id: repeater
+          model: root.mediaCards
+
+          MediaCard {
+            required property var modelData
+            Layout.preferredWidth: grid.cardWidth
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            player: modelData.player
+            baseFill: root.cardFill
+            stream: modelData.stream
+            strings: root.strings
+            streamMuteBusy: root.streamMuteBusy
+            onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
+          }
         }
       }
     }

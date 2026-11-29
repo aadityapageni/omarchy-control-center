@@ -71,8 +71,20 @@ TestCase {
       { dbusName: "fourth", trackTitle: "Four", canGoPrevious: false, canTogglePlaying: false, canGoNext: false }
     ]
     tryVerify(function() { return visibleCards(cards).length === 4 })
-    view.contentItem.contentY = view.contentHeight - view.height
-    verify(view.contentItem.contentY > 0)
+    var row = findChild(view, "mediaRow")
+    tryVerify(function() { return row.contentWidth > row.width })
+    var allCards = visibleCards(cards)
+    for (var i = 1; i < allCards.length; i++) {
+      compare(allCards[i].y, allCards[0].y)
+      verify(allCards[i].x >= allCards[i - 1].x + allCards[i - 1].width)
+    }
+    mousePress(row, 160, 10)
+    mouseMove(row, 90, 10, 30)
+    mouseMove(row, 20, 10, 30)
+    mouseRelease(row, 20, 10)
+    tryVerify(function() { return row.contentX > 0 })
+    row.contentX = row.contentWidth - row.width
+    verify(allCards[3].mapToItem(row, allCards[3].width, 0).x <= row.width + 0.01)
 
     view.players = [
       { dbusName: "first", identity: "First", trackArtist: "Artist only", canGoPrevious: false, canTogglePlaying: true, canGoNext: false },
