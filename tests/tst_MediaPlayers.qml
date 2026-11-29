@@ -14,7 +14,6 @@ TestCase {
     MediaPlayers {
       width: 360
       height: implicitHeight
-      maxHeight: 500
     }
   }
 
@@ -38,7 +37,7 @@ TestCase {
     })
   }
 
-  function test_multiple_players_and_overflow() {
+  function test_multiple_players_fit_in_one_row() {
     var view = createTemporaryObject(playersComponent, this)
     verify(view !== null)
     view.players = [
@@ -58,33 +57,21 @@ TestCase {
     verify(visibleCards(cards)[0].x + visibleCards(cards)[0].width <= visibleCards(cards)[1].x)
     var lastButton = findChild(visibleCards(cards)[0], "playerMuteButton")
     verify(lastButton.mapToItem(visibleCards(cards)[0], lastButton.width, 0).x <= visibleCards(cards)[0].width)
-    verify(view.implicitHeight === view.contentHeight)
-
-    view.maxHeight = 75
-    tryCompare(view, "implicitHeight", 75)
-    verify(view.contentHeight > view.implicitHeight)
-
     view.players = [
       { dbusName: "first", trackTitle: "One", canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
       { dbusName: "second", identity: "Untitled player", isPlaying: true, canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
-      { dbusName: "third", trackTitle: "Three", canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
+      { dbusName: "third", trackTitle: "Three", isPlaying: true, canGoPrevious: false, canTogglePlaying: false, canGoNext: false },
       { dbusName: "fourth", trackTitle: "Four", canGoPrevious: false, canTogglePlaying: false, canGoNext: false }
     ]
-    tryVerify(function() { return visibleCards(cards).length === 4 })
-    var row = findChild(view, "mediaRow")
-    tryVerify(function() { return row.contentWidth > row.width })
+    tryVerify(function() {
+      return visibleCards(cards).length === 2
+        && visibleCards(cards)[0].player.dbusName === "second"
+        && visibleCards(cards)[1].player.dbusName === "third"
+    })
     var allCards = visibleCards(cards)
-    for (var i = 1; i < allCards.length; i++) {
-      compare(allCards[i].y, allCards[0].y)
-      verify(allCards[i].x >= allCards[i - 1].x + allCards[i - 1].width)
-    }
-    mousePress(row, 160, 10)
-    mouseMove(row, 90, 10, 30)
-    mouseMove(row, 20, 10, 30)
-    mouseRelease(row, 20, 10)
-    tryVerify(function() { return row.contentX > 0 })
-    row.contentX = row.contentWidth - row.width
-    verify(allCards[3].mapToItem(row, allCards[3].width, 0).x <= row.width + 0.01)
+    compare(allCards[0].y, allCards[1].y)
+    verify(allCards[1].x + allCards[1].width <= cards.width + 0.01)
+    verify(findChild(view, "mediaRow") === null)
 
     view.players = [
       { dbusName: "first", identity: "First", trackArtist: "Artist only", canGoPrevious: false, canTogglePlaying: true, canGoNext: false },
@@ -92,6 +79,24 @@ TestCase {
     ]
     tryVerify(function() { return visibleCards(cards).length === 1 })
     compare(visibleCards(cards)[0].artist, "Artist only")
+  }
+
+  function test_visible_players_follow_playback() {
+    var view = createTemporaryObject(playersComponent, this)
+    var first = createTemporaryObject(browserPlayer, this, { identity: "First", trackTitle: "One" })
+    var second = createTemporaryObject(browserPlayer, this, { identity: "Second", trackTitle: "Two", isPlaying: true })
+    var third = createTemporaryObject(browserPlayer, this, { identity: "Third", trackTitle: "Three", isPlaying: true })
+    view.players = [first, second, third]
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() {
+      return visibleCards(cards).length === 2 && visibleCards(cards)[1].player === third
+    })
+    first.isPlaying = true
+    third.isPlaying = false
+    tryVerify(function() {
+      return visibleCards(cards).length === 2
+        && visibleCards(cards)[0].player === first && visibleCards(cards)[1].player === second
+    })
   }
 
   function test_browser_streams_are_consolidated() {
@@ -104,7 +109,7 @@ TestCase {
       { id: 2, muted: true, playing: false, application: "Zen", title: "Video two" },
       { id: 3, muted: true, playing: true, application: "Spotify", title: "Song" }
     ]
-    tryVerify(function() { return view.visible && view.contentHeight > 0 })
+    tryVerify(function() { return view.visible && view.implicitHeight > 0 })
     var cards = findChild(view, "mediaCards")
     tryVerify(function() {
       return cards.visibleChildren.filter(function(child) {

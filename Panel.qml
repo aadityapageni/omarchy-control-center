@@ -1897,7 +1897,6 @@ Ui.Panel {
                   streamMuteBusy: audioStreamMuteProcess.running
                   onStreamMuteRequested: function(id, muted) { root.setStreamMuted(id, muted) }
                   cardFill: root.cardFill
-                  maxHeight: Math.max(0, drawer.height * 0.4)
                 }
 
                 RowLayout {
