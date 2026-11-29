@@ -53,6 +53,7 @@ ScrollView {
         MediaCard {
           required property var modelData
           Layout.fillWidth: true
+          Layout.fillHeight: true
           Layout.preferredWidth: 1
           player: modelData.player
           baseFill: root.cardFill

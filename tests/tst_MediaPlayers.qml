@@ -43,13 +43,18 @@ TestCase {
     verify(view !== null)
     view.players = [
       { dbusName: "first", identity: "First", trackTitle: "Track one", canGoPrevious: true, canTogglePlaying: true, canGoNext: true },
-      { dbusName: "second", identity: "Second", trackTitle: "Track two", canGoPrevious: true, canTogglePlaying: true, canGoNext: true }
+      { dbusName: "second", identity: "Second", trackTitle: "Track two", trackArtist: "Artist",
+        canGoPrevious: true, canTogglePlaying: true, canGoNext: true }
     ]
     var cards = findChild(view, "mediaCards")
     tryVerify(function() { return visibleCards(cards).length === 2 })
     verify(view.visible)
     tryVerify(function() { return visibleCards(cards)[0].width > 0 && visibleCards(cards)[1].x > visibleCards(cards)[0].x })
     compare(visibleCards(cards)[0].y, visibleCards(cards)[1].y)
+    compare(visibleCards(cards)[0].height, visibleCards(cards)[1].height)
+    var firstPlay = findChild(visibleCards(cards)[0], "playButton")
+    var secondPlay = findChild(visibleCards(cards)[1], "playButton")
+    compare(firstPlay.mapToItem(cards, 0, 0).y, secondPlay.mapToItem(cards, 0, 0).y)
     verify(visibleCards(cards)[0].x + visibleCards(cards)[0].width <= visibleCards(cards)[1].x)
     var lastButton = findChild(visibleCards(cards)[0], "playerMuteButton")
     verify(lastButton.mapToItem(visibleCards(cards)[0], lastButton.width, 0).x <= visibleCards(cards)[0].width)

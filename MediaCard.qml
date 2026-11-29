@@ -143,6 +143,7 @@ Rectangle {
 
     ColumnLayout {
       Layout.fillWidth: true
+      Layout.fillHeight: true
       Layout.minimumWidth: 0
       spacing: Style.space(2)
 
@@ -183,6 +184,8 @@ Rectangle {
         font.pixelSize: Style.font.bodySmall
         elide: Text.ElideRight
       }
+
+      Item { Layout.fillHeight: true }
 
       RowLayout {
         spacing: Style.space(root.narrow ? 0 : 4)
