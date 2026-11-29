@@ -42,7 +42,7 @@ remains in the bar layout, remove only that entry from `shell.json`.
   (for example, `२०८३ मंसिर १३`). Month lengths cover BS 2080-2086; BS 2084-2086 are
   provisional and may change when official calendars are published. Dates
   outside this range are reported as unavailable. Data follows
-  [nepali-miti's published calendar comparison](https://github.com/alexblaze/nepali-miti/blob/main/docs/DATA.md).
+  [nepali-miti&#39;s published calendar comparison](https://github.com/alexblaze/nepali-miti/blob/main/docs/DATA.md).
 - Wi-Fi and Bluetooth show their live radio state.
 - Wi-Fi networks and Bluetooth devices can be selected from popups inside the
   drawer without leaving the main controls. Available Wi-Fi networks are sorted
