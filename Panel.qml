@@ -356,11 +356,16 @@ Ui.Panel {
 
   function runPhoneAction(deviceId, action) {
     if (phoneActionProcess.running || !/^[A-Za-z0-9_-]{1,128}$/.test(deviceId)) return
+    if (action === "lock") {
+      phoneActionMessage = ""
+      phoneMirrorMessage = ""
+      phoneLock.start(deviceId)
+      return
+    }
     var flag = ""
     if (action === "pair") flag = "--pair"
     else if (action === "ping") flag = "--ping"
     else if (action === "ring") flag = "--ring"
-    else if (action === "lock") flag = "--lock"
     else if (action === "clipboard") flag = "--send-clipboard"
     if (flag === "") return
     phoneActionMessage = ""
@@ -710,6 +715,11 @@ Ui.Panel {
     id: monitorFallback
     active: !root.monitorService
     sourceComponent: MonitorLayoutController {}
+  }
+
+  PhoneLockController {
+    id: phoneLock
+    onFinished: function(messageKey) { root.phoneActionMessage = strings.t(messageKey) }
   }
 
   NotificationHistory {
@@ -1818,7 +1828,7 @@ Ui.Panel {
                       ActionChip {
                         glyph: "\uf023"
                         text: strings.t("phone.lock")
-                        enabled: !!root.availablePhone && !phoneActionProcess.running
+                        enabled: !!root.availablePhone && !phoneActionProcess.running && !phoneLock.busy
                         onClicked: root.runPhoneAction(root.availablePhone.id, "lock")
                       }
                     }
@@ -2485,7 +2495,7 @@ Ui.Panel {
                             Layout.fillWidth: true
                             visible: modelData.paired
                             text: strings.t("phone.lock")
-                            enabled: modelData.available && !phoneActionProcess.running
+                            enabled: modelData.available && !phoneActionProcess.running && !phoneLock.busy
                             onClicked: root.runPhoneAction(modelData.id, "lock")
                           }
                         }
@@ -2542,7 +2552,8 @@ Ui.Panel {
                     visible: root.phoneActionMessage !== ""
                     textFormat: Text.PlainText
                     text: root.phoneActionMessage
-                    color: root.phoneActionMessage === strings.t("phone.actionSent")
+                    color: [strings.t("phone.actionSent"), strings.t("phone.lockRequested"),
+                      strings.t("phone.lockVerified")].indexOf(root.phoneActionMessage) >= 0
                       ? Commons.Color.accent : Commons.Color.urgent
                     font.family: Style.font.family
                     font.pixelSize: Style.font.bodySmall

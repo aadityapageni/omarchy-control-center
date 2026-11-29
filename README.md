@@ -78,7 +78,11 @@ remains in the bar layout, remove only that entry from `shell.json`.
   Messages when connected. The phone card shows its battery, cellular signal,
   and reachable IP address when KDE Connect provides them. Unpaired devices
   are not listed in the drawer.
-  Android screen mirroring uses `scrcpy` over Wi‑Fi: the phone is located through KDE Connect's
+- Phone Lock uses KDE Connect when the phone exposes its lock capability.
+  Otherwise it requires an authorized USB or wireless ADB connection, matched
+  to the phone's KDE Connect IPv4 address. ADB turns off the screen and checks
+  whether Android reports the lock screen; phone security settings still apply.
+- Android screen mirroring uses `scrcpy` over Wi‑Fi: the phone is located through KDE Connect's
   connections and reached with `adb connect` (Wireless debugging paired once from the phone page with a code, or `adb tcpip 5555` via the
   "Set up Wi‑Fi" button after one USB connection). Already authorized USB devices work too.
   The Mirror button is highlighted while a mirroring session started here is running.

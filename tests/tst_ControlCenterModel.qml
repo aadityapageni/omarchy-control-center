@@ -363,6 +363,19 @@ TestCase {
     compare(rows[0].name, "Pixel 8")
   }
 
+  function test_phone_lock_matches_address_and_checks_keyguard() {
+    var ip = "1: lo inet 127.0.0.1/8\n2: wlan0 inet 192.0.2.12/24 brd 192.0.2.255\n"
+    verify(Model.adbHasPhoneAddress(ip, ["192.0.2.12"]))
+    verify(!Model.adbHasPhoneAddress(ip, ["192.0.2.1"]))
+    verify(!Model.adbHasPhoneAddress(ip, ["127.0.0.1"]))
+    verify(!Model.adbHasPhoneAddress("inet 192.0.2.12x24", ["192.0.2.12"]))
+    verify(Model.adbKeyguardShowing("isKeyguardShowing=true"))
+    verify(Model.adbKeyguardShowing("mShowingLockscreen=true"))
+    verify(!Model.adbKeyguardShowing("mShowingLockscreen=true isKeyguardShowing=false"))
+    verify(!Model.adbKeyguardShowing("isKeyguardShowing=false"))
+    verify(!Model.adbKeyguardShowing(""))
+  }
+
   function test_wireless_targets_come_from_kde_connect_peers() {
     var peers = Model.parseKdeConnectPeers(
       "ESTAB 0 0 [::ffff:192.168.1.73]:1716 [::ffff:192.168.1.183]:47742 users:((\"kdeconnectd\",pid=1,fd=4))\n"

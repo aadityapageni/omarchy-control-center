@@ -642,6 +642,22 @@ function parseAdbDevices(raw) {
   return rows
 }
 
+function adbHasPhoneAddress(raw, addresses) {
+  if (typeof raw !== "string" || raw.length > 32768 || !Array.isArray(addresses)) return false
+  var matches = raw.match(/\binet\s+(\d{1,3}(?:\.\d{1,3}){3})\/\d{1,2}\b/g) || []
+  return matches.some(function(entry) {
+    var match = /\binet\s+(\d{1,3}(?:\.\d{1,3}){3})\//.exec(entry)
+    return !!match && match[1] !== "127.0.0.1" && addresses.indexOf(match[1]) >= 0
+  })
+}
+
+function adbKeyguardShowing(raw) {
+  if (typeof raw !== "string" || raw.length > 1048576) return false
+  var current = /\bisKeyguardShowing=(true|false)\b/.exec(raw)
+  if (current) return current[1] === "true"
+  return /\bmShowingLockscreen=true\b/.test(raw)
+}
+
 // Peers KDE Connect is currently talking to, read from `ss -tnpH` output.
 function parseKdeConnectPeers(raw) {
   var text = String(raw || "")
