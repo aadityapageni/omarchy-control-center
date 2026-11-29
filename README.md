@@ -38,7 +38,7 @@ remains in the bar layout, remove only that entry from `shell.json`.
 ## Controls
 
 - The drawer header shows the local date in the Bikram Sambat calendar
-  (`DD/MM/YYYY BS`). Month lengths cover BS 2080-2086; BS 2084-2086 are
+  (for example, `२०८३ मंसिर १३`). Month lengths cover BS 2080-2086; BS 2084-2086 are
   provisional and may change when official calendars are published. Dates
   outside this range are reported as unavailable. Data follows
   [nepali-miti's published calendar comparison](https://github.com/alexblaze/nepali-miti/blob/main/docs/DATA.md).

@@ -6,6 +6,8 @@ function nepaliDate(date) {
     "232321110011", "232321110102", "223222101011", "223222101011",
     "223221110111", "232312110111", "132321110111"
   ]
+  var names = ["बैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज",
+    "कात्तिक", "मंसिर", "पुस", "माघ", "फागुन", "चैत"]
   var days = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
     - Date.UTC(2023, 3, 14)) / 86400000)
   if (days < 0) return ""
@@ -13,8 +15,10 @@ function nepaliDate(date) {
     for (var month = 0; month < 12; month++) {
       var length = 29 + Number(months[year].charAt(month))
       if (days < length) {
-        function pad(value) { return value < 10 ? "0" + value : String(value) }
-        return pad(days + 1) + "/" + pad(month + 1) + "/" + (2080 + year)
+        function digits(value) {
+          return String(value).replace(/[0-9]/g, function(digit) { return "०१२३४५६७८९".charAt(Number(digit)) })
+        }
+        return digits(2080 + year) + " " + names[month] + " " + digits(days + 1)
       }
       days -= length
     }

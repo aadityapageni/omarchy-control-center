@@ -166,8 +166,7 @@ Ui.Panel {
   readonly property var displayPageTitle: {
     if (page === "phone") return strings.t("page.phone")
     if (page === "notifications") return strings.t("page.notifications")
-    return nepaliDate !== "" ? strings.t("panel.nepaliDate").arg(nepaliDate)
-      : strings.t("panel.nepaliDateUnavailable")
+    return nepaliDate !== "" ? nepaliDate : strings.t("panel.nepaliDateUnavailable")
   }
 
   function open() {
