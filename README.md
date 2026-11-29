@@ -20,15 +20,16 @@ for the project-specific plugin workflow and references.
 
 ## Install
 
-Copy this folder to
-`~/.config/omarchy/plugins/io.github.aadityapageni.control-center/`, then
-validate and enable the plugin:
+Install and enable the widget with one command:
 
 ```sh
-omarchy plugin validate ~/.config/omarchy/plugins/io.github.aadityapageni.control-center
-omarchy plugin enable io.github.aadityapageni.control-center
-omarchy bar put io.github.aadityapageni.control-center --section right
+omarchy plugin add https://github.com/aadityapageni/omarchy-control-center.git --enable --yes
 ```
+
+This clones and validates the plugin, then adds it to the right side of the
+bar. Plugins run unsandboxed; review the repository before installing. The
+command requires Omarchy's plugin management commands and refuses to replace
+an existing installation.
 
 The shell watches plugin files and reloads them automatically. To remove the
 widget, disable it with
