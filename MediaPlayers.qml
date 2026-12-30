@@ -25,35 +25,37 @@ ColumnLayout {
 
   signal streamMuteRequested(int id, bool muted)
 
-  visible: repeater.count > 0 || streamsUnavailable
+  visible: root.mediaCards.length > 0 || streamsUnavailable
     || streamActionError !== ""
   spacing: Style.space(8)
 
-  GridLayout {
+  component CardSlot: MediaCard {
+    required property int slotIndex
+    readonly property var modelData: slotIndex < root.mediaCards.length
+      ? root.mediaCards[slotIndex] : null
+
+    Layout.fillWidth: true
+    Layout.fillHeight: true
+    Layout.minimumWidth: 0
+    Layout.preferredWidth: 1
+    player: modelData ? modelData.player : null
+    baseFill: root.cardFill
+    stream: modelData ? modelData.stream : null
+    strings: root.strings
+    streamMuteBusy: root.streamMuteBusy
+    onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
+  }
+
+  RowLayout {
     id: grid
     objectName: "mediaCards"
+    visible: root.mediaCards.length > 0
     Layout.fillWidth: true
-    columns: root.mediaCards.length > 1 ? 2 : 1
-    columnSpacing: Style.space(8)
-    uniformCellWidths: true
+    Layout.fillHeight: false
+    spacing: Style.space(8)
 
-    Repeater {
-      id: repeater
-      model: root.mediaCards
-
-      MediaCard {
-        required property var modelData
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1
-        player: modelData.player
-        baseFill: root.cardFill
-        stream: modelData.stream
-        strings: root.strings
-        streamMuteBusy: root.streamMuteBusy
-        onStreamMuteRequested: function(id, muted) { root.streamMuteRequested(id, muted) }
-      }
-    }
+    CardSlot { slotIndex: 0 }
+    CardSlot { slotIndex: 1 }
   }
 
   Text {

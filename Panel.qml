@@ -1886,6 +1886,7 @@ Ui.Panel {
 
                 MediaPlayers {
                   Layout.fillWidth: true
+                  Layout.fillHeight: false
                   Layout.preferredHeight: implicitHeight
                   players: Model.uniqueMediaPlayers(Mpris.players ? Mpris.players.values : [])
                   streams: root.activeAudioStreams

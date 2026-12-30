@@ -68,7 +68,10 @@ TestCase {
     ]
     tryVerify(function() { return visibleCards(cards).length === 2 })
     var rows = visibleCards(cards)
-    tryVerify(function() { return rows[0].height > 0 })
+    tryVerify(function() {
+      return rows[0].height > 0 && rows[0].width > 0 && rows[1].x > rows[0].x
+        && rows[0].height === rows[1].height && view.height === view.implicitHeight
+    })
     verify(rows[0].height <= 120, "Media card is stretched to " + rows[0].height + " pixels")
     compare(rows[0].height, rows[1].height)
     var compactHeight = rows[0].height
@@ -216,8 +219,9 @@ TestCase {
 
   function test_compact_card_keeps_artwork_and_color() {
     var view = createTemporaryObject(playersComponent, this)
+    var artUrl = Qt.resolvedUrl("fixtures/media-art.svg")
     view.players = [{ identity: "Player", trackTitle: "Example track", trackArtist: "Artist",
-      trackArtUrl: Qt.resolvedUrl("fixtures/media-art.svg"),
+      trackArtUrl: artUrl,
       canGoPrevious: true, canTogglePlaying: true, canGoNext: true }]
     var cards = findChild(view, "mediaCards")
     tryVerify(function() { return visibleCards(cards).length === 1 })
@@ -226,5 +230,43 @@ TestCase {
     tryVerify(function() { return card.tint.b > card.tint.r * 2 })
     verify(card.implicitHeight <= 105)
     verify(findChild(card, "playButton").enabled)
+
+    // Reusing the same persistent slot with the same art URL after clearing should restore the tint.
+    view.players = []
+    tryVerify(function() { return visibleCards(cards).length === 0 })
+    view.players = [{ identity: "Player", trackTitle: "Example track", trackArtist: "Artist",
+      trackArtUrl: artUrl,
+      canGoPrevious: true, canTogglePlaying: true, canGoNext: true }]
+    tryVerify(function() { return visibleCards(cards).length === 1 })
+    compare(visibleCards(cards)[0], card)
+    tryVerify(function() { return card.tint.b > card.tint.r * 2 })
+  }
+
+  function test_persistent_slots_keep_equal_widths_on_updates() {
+    var view = createTemporaryObject(playersComponent, this)
+    var cards = findChild(view, "mediaCards")
+    view.players = [
+      { dbusName: "a", identity: "Mozilla Zen",
+        trackTitle: "A very long track title that should wrap without stealing width",
+        isPlaying: true, canGoPrevious: true, canTogglePlaying: true, canGoNext: true },
+      { dbusName: "b", identity: "Aeri", trackTitle: "Hi",
+        isPlaying: true, canGoPrevious: true, canTogglePlaying: true, canGoNext: true }
+    ]
+    tryVerify(function() { return visibleCards(cards).length === 2 })
+    var initial = visibleCards(cards)
+    tryVerify(function() {
+      return initial[0].width > 0 && Math.abs(initial[0].width - initial[1].width) < 1
+    })
+    view.players = [
+      { dbusName: "b", identity: "Aeri", trackTitle: "Yellow", trackArtist: "Coldplay",
+        isPlaying: true, canGoPrevious: true, canTogglePlaying: true, canGoNext: true },
+      { dbusName: "c", identity: "Spotify", trackTitle: "Other",
+        isPlaying: false, canGoPrevious: true, canTogglePlaying: true, canGoNext: true }
+    ]
+    tryVerify(function() { return visibleCards(cards)[0].title === "Yellow" })
+    var updated = visibleCards(cards)
+    compare(updated[0], initial[0])
+    compare(updated[1], initial[1])
+    tryVerify(function() { return Math.abs(updated[0].width - updated[1].width) < 1 })
   }
 }

@@ -72,18 +72,17 @@ Rectangle {
     onImageLoaded: requestPaint()
   }
 
-  onArtUrlChanged: {
+  function sampleArt() {
     sampler.loaded = ""
     tint = Commons.Color.accent
-    if (artUrl !== "") {
-      sampler.loaded = artUrl
-      sampler.loadImage(artUrl)
-    }
-  }
-  Component.onCompleted: if (artUrl !== "") {
+    if (artUrl === "") return
     sampler.loaded = artUrl
-    sampler.loadImage(artUrl)
+    if (sampler.isImageLoaded(artUrl)) sampler.requestPaint()
+    else sampler.loadImage(artUrl)
   }
+
+  onArtUrlChanged: sampleArt()
+  Component.onCompleted: sampleArt()
 
   RowLayout {
     id: content
