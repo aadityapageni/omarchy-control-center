@@ -39,12 +39,10 @@ TestCase {
         objectName: "drawerMedia"
         Layout.fillWidth: true
         Layout.preferredHeight: implicitHeight
-        players: [
-          { identity: "First", trackTitle: "Track", isPlaying: true,
-            canGoPrevious: false, canTogglePlaying: true, canGoNext: false },
-          { identity: "Second", trackTitle: "Song", trackArtist: "Artist", isPlaying: true,
-            canGoPrevious: false, canTogglePlaying: true, canGoNext: false }
-        ]
+      }
+      ListView {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
       }
     }
   }
@@ -61,6 +59,13 @@ TestCase {
     var drawer = createTemporaryObject(drawerLayoutComponent, this)
     var view = findChild(drawer, "drawerMedia")
     var cards = findChild(view, "mediaCards")
+    wait(50)
+    view.players = [
+      { identity: "First", trackTitle: "Track", isPlaying: true,
+        canGoPrevious: false, canTogglePlaying: true, canGoNext: false },
+      { identity: "Second", trackTitle: "Song", trackArtist: "Artist", isPlaying: true,
+        canGoPrevious: false, canTogglePlaying: true, canGoNext: false }
+    ]
     tryVerify(function() { return visibleCards(cards).length === 2 })
     var rows = visibleCards(cards)
     tryVerify(function() { return rows[0].height > 0 })
