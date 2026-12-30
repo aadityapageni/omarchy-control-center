@@ -7,6 +7,8 @@ import "ControlCenterModel.js" as Model
 ColumnLayout {
   id: root
 
+  Layout.fillHeight: false
+
   property var players: []
   property var streams: []
   property var strings

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import QtTest
 import ".."
 
@@ -29,12 +30,47 @@ TestCase {
     }
   }
 
+  Component {
+    id: drawerLayoutComponent
+    ColumnLayout {
+      width: 360
+      height: 500
+      MediaPlayers {
+        objectName: "drawerMedia"
+        Layout.fillWidth: true
+        Layout.preferredHeight: implicitHeight
+        players: [
+          { identity: "First", trackTitle: "Track", isPlaying: true,
+            canGoPrevious: false, canTogglePlaying: true, canGoNext: false },
+          { identity: "Second", trackTitle: "Song", trackArtist: "Artist", isPlaying: true,
+            canGoPrevious: false, canTogglePlaying: true, canGoNext: false }
+        ]
+      }
+    }
+  }
+
   SignalSpy { id: muteSpy; signalName: "streamMuteRequested" }
 
   function visibleCards(cards) {
     return Array.prototype.filter.call(cards.visibleChildren, function(child) {
       return child.player !== undefined
     })
+  }
+
+  function test_drawer_does_not_stretch_media_cards() {
+    var drawer = createTemporaryObject(drawerLayoutComponent, this)
+    var view = findChild(drawer, "drawerMedia")
+    var cards = findChild(view, "mediaCards")
+    tryVerify(function() { return visibleCards(cards).length === 2 })
+    var rows = visibleCards(cards)
+    tryVerify(function() { return rows[0].height > 0 })
+    verify(rows[0].height <= 120, "Media card is stretched to " + rows[0].height + " pixels")
+    compare(rows[0].height, rows[1].height)
+    var compactHeight = rows[0].height
+    drawer.height = 900
+    wait(50)
+    compare(rows[0].height, compactHeight)
+    compare(rows[0].height, rows[1].height)
   }
 
   function test_multiple_players_fit_in_one_row() {
